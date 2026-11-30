@@ -3130,13 +3130,18 @@ img{ -webkit-user-drag:none }
 body.wedding-preview .wedding-comment-bar,
 body.wedding-preview .wall-list,
 body.wedding-preview #toggleWallBtn,
-body.wedding-preview .wedding-widget-wrapper,
-body.wedding-preview .wedding-modal,
 body.wedding-preview #lcln-side-nav,
 body.wedding-preview #rainCanvas { display: none !important; }
+body.wedding-preview .wedding-widget-wrapper { display: flex !important; pointer-events: auto !important; z-index: 9000; }
+body.wedding-preview #audio_play { display: flex !important; pointer-events: auto !important; z-index: 9000; }
+body.wedding-preview .lcln-ls-seg.lcln-ls-is-active .lcln-ls-seg-fill { animation: none !important; transform: scaleX(1); }
+body.wedding-preview .lcln-rv { opacity: 1 !important; transform: none !important; }
+body.wedding-preview .img_khung { pointer-events: none !important; }
 body.wedding-preview main a,
-body.wedding-preview main button:not([data-edit-key]),
+body.wedding-preview main button:not([data-edit-key]):not(#audio_play):not(#js-widget-toggle),
 body.wedding-preview main iframe { pointer-events: none; }
+body.wedding-preview #js-modal-rsvp a,
+body.wedding-preview #js-modal-rsvp button { pointer-events: auto; }
 body.wedding-preview [data-edit-key] { cursor: text; outline: 1px dashed #f8d6a3; outline-offset: 4px; }
 body.wedding-preview [data-edit-key]:focus { outline: 2px solid #ffdf87; background: #64101a99; }
 body.wedding-preview [data-edit-key]:empty::before { content: attr(data-placeholder); opacity: .7; }

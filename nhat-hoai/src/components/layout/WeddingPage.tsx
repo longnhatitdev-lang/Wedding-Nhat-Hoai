@@ -24,14 +24,14 @@ export function WeddingPage({ preview }: { preview?: { side: Side; settings: Sid
     <script type="application/json" id="lcln-sides" dangerouslySetInnerHTML={{ __html: JSON.stringify(preview ? { ...sides, [preview.side]: preview.settings } : sides).replace(/</g, "\\u003c") }} />
     <nav id="lcln-side-nav" className="lcln-sidenav" aria-label="Chọn nhà"><a href="/" data-side="trai">🤵 Nhà trai</a><a href="/nha-gai" data-side="gai">👰 Nhà gái</a></nav>
     <main>
-      {!preview && <header className="header"><AudioControl /></header>}
+      <header className="header"><AudioControl /></header>
       {!preview && <Intro />}<Opening /><Invitation /><Families /><WeddingDetails date={preview?.settings.date} /><Venue /><WeddingWall /><PhotoGallery /><GiftBox /><LoveStory />
       <footer className="footer"><span className="copy-right">© Designed by LCLN 2026</span></footer>
     </main>
     <canvas id="rainCanvas" width="1231" height="647" />
     <script type="application/json" id="lcln-story-data" dangerouslySetInnerHTML={{ __html: JSON.stringify(story).replace(/</g, "\\u003c") }} />
     <WeddingScripts previewSide={preview?.side} />
-    <WeddingInteractions />
+    <WeddingInteractions isPreview={Boolean(preview)} />
     {preview && <PreviewControls side={preview.side} initial={preview.settings} />}
   </>;
 }

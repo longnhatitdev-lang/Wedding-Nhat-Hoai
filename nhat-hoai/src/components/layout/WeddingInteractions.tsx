@@ -3,10 +3,18 @@
 import { useEffect } from "react";
 import { renderWeddingDate } from "./wedding-calendar";
 import { applyGiftSettings } from "./gift-settings";
-import { applyWeddingTexts } from "./editable-text";
+import { applyWeddingTexts, applyWeddingTextStyles } from "./editable-text";
+import {
+  applyAudioSettings,
+  applyCustomImages,
+  applyElementPositions,
+  applySliderImages,
+  applyStoryItems,
+  applyWidgetSettings,
+} from "./wedding-customizer";
 
 /** Mounts the wedding animations and DOM interactions after the invitation has rendered. */
-export function WeddingInteractions() {
+export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean }) {
   useEffect(() => {
     function onWeddingReady(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn, { once: true }); else queueMicrotask(fn); }
     // ==========================================
@@ -359,15 +367,23 @@ export function WeddingInteractions() {
     // tải thẳng về máy
     async function dl(id, name, btn) {
       const src = document.getElementById(id).src;
-      const res = await fetch(src);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `QR-${name}.png`;
-      a.click();
-      btn.innerText = "Đã tải mã QR";
-      URL.revokeObjectURL(url);
+      try {
+        const res = await fetch(src);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `QR-${name}.png`;
+        a.click();
+        btn.innerText = "Đã tải mã QR";
+        URL.revokeObjectURL(url);
+      } catch {
+        const a = document.createElement("a");
+        a.href = src;
+        a.download = `QR-${name}.png`;
+        a.target = "_blank";
+        a.click();
+      }
     }
     
     // ==========================================
@@ -474,7 +490,10 @@ export function WeddingInteractions() {
     async function openCard() {
         if (opened) return;
         opened = true;
-        water.style.transition = 'none'; water.style.transform = 'translate3d(0,0,0)'; holdGlow.style.opacity = 1;
+        holdGlow.style.opacity = 1;
+        water.style.transition = 'transform 1s cubic-bezier(0.22, 1, 0.36, 1)';
+        water.style.transform = 'translate3d(0,0,0)';
+        await delay(1000);
         heartBurst(px, py, isMobile ? 14 : 24);
         if (navigator.vibrate) navigator.vibrate([20, 40, 30]);
         flipWrapper.classList.add('lcln-in-zoom-out');
@@ -510,6 +529,7 @@ export function WeddingInteractions() {
         intro.remove(); curtain.remove(); heartLayer.remove();
         body.classList.add('lcln-ready');                      // hiện thanh menu nhà trai/nhà gái
         if (window.lclnWall) window.lclnWall.start();          // bắt đầu tự cuộn lời chúc
+        if (window.lclnAutoScroll) window.lclnAutoScroll.start();
     }
     
     insideCard.addEventListener('click', e => {
@@ -962,6 +982,7 @@ export function WeddingInteractions() {
     
       window.lclnWall = {
         start() {
+          if (isPreview) return;
           started = true;
           setHidden(false);
           list.scrollTop = 0;
@@ -1098,7 +1119,7 @@ export function WeddingInteractions() {
     copyBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       try {
-        await navigator.clipboard.writeText(window.location.href);
+        await navigator.clipboard.writeText(copyBtn.dataset.copyUrl || window.location.href);
       } catch (err) {}
     
       const icon = copyBtn.querySelector("i");
@@ -1365,6 +1386,7 @@ export function WeddingInteractions() {
       let autoPlayTimer = null;
     
       const startAutoPlay = () => {
+        if (isPreview) return;
         if (!autoPlayTimer) {
           autoPlayTimer = setInterval(nextSlide, 3000);
         }
@@ -1382,6 +1404,7 @@ export function WeddingInteractions() {
     
       // Bắt sự kiện Click ảnh trong 3D Slider
       stage?.addEventListener("click", (e) => {
+        if (isPreview) return;
         const slide = e.target.closest(".slide");
         if (!slide) return;
     
@@ -1426,7 +1449,16 @@ export function WeddingInteractions() {
       // Khởi chạy
       renderCarousel();
       updateCarousel();
-      startAutoPlay();
+      if (!isPreview) startAutoPlay();
+      window.addEventListener("lcln-slider-updated", (event) => {
+        const nextSlides = event.detail;
+        if (!Array.isArray(nextSlides) || !nextSlides.length) return;
+        slidesData.length = 0;
+        nextSlides.forEach((s, i) => slidesData.push({ src: s.src, alt: s.alt || `Slider ${i + 1}` }));
+        currentIndex = Math.min(currentIndex, slidesData.length - 1);
+        renderCarousel();
+        updateCarousel();
+      });
     });
     ///////////// CHUYỆN TÌNH YÊU (mới) /////////////
     (function(){
@@ -1451,32 +1483,45 @@ export function WeddingInteractions() {
       var slides = [], segs = [], cur = 0, lock = false, vIdx = 0;
       var pad = function(n){return (n<10?'0':'')+n};
     
-      /* ---- Dựng DOM một lần ---- */
-      slidesBox.innerHTML = ''; progress.innerHTML = '';
-      var f1 = document.createDocumentFragment(), f2 = document.createDocumentFragment();
-      lclnData.forEach(function(d,i){
-        var s = document.createElement('div');
-        s.className = 'lcln-ls-slide';
-        s.innerHTML =
-          '<div class="lcln-ls-frame">' +
-            '<button class="lcln-ls-photo" type="button" aria-label="Xem ảnh"><img alt="" decoding="async">' +
-              '<span class="lcln-ls-zoom"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></span>' +
-            '</button>' +
-            '<div class="lcln-ls-glass"><span class="lcln-ls-chip"></span><h3 class="lcln-ls-card-title"></h3><p class="lcln-ls-card-text"></p></div>' +
-          '</div>';
-        s.querySelector('.lcln-ls-chip').textContent = pad(i+1) + ' / ' + pad(N);
-        s.querySelector('.lcln-ls-card-title').textContent = d.title;
-        s.querySelector('.lcln-ls-card-text').textContent = d.text;
-        s.querySelector('img').alt = d.title;
-        s.querySelector('.lcln-ls-photo').dataset.i = i;
-        f1.appendChild(s); slides.push(s);
-    
-        var b = document.createElement('button');
-        b.className = 'lcln-ls-seg'; b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label','Ảnh ' + (i+1));
-        b.innerHTML = '<span class="lcln-ls-seg-bar"><span class="lcln-ls-seg-fill"></span></span>';
-        f2.appendChild(b); segs.push(b);
+      /* ---- Dựng DOM ---- */
+      function buildStoryDom(data) {
+        lclnData = Array.isArray(data) && data.length ? data : [];
+        N = lclnData.length;
+        slides = []; segs = [];
+        if (cur >= N) cur = Math.max(0, N - 1);
+        slidesBox.innerHTML = ''; progress.innerHTML = '';
+        var f1 = document.createDocumentFragment(), f2 = document.createDocumentFragment();
+        lclnData.forEach(function(d,i){
+          var s = document.createElement('div');
+          s.className = 'lcln-ls-slide';
+          s.innerHTML =
+            '<div class="lcln-ls-frame">' +
+              '<button class="lcln-ls-photo" type="button" aria-label="Xem ảnh"><img alt="" decoding="async">' +
+                '<span class="lcln-ls-zoom"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></span>' +
+              '</button>' +
+              '<div class="lcln-ls-glass"><span class="lcln-ls-chip"></span><h3 class="lcln-ls-card-title"></h3><p class="lcln-ls-card-text"></p></div>' +
+            '</div>';
+          s.querySelector('.lcln-ls-chip').textContent = pad(i+1) + ' / ' + pad(N);
+          s.querySelector('.lcln-ls-card-title').textContent = d.title;
+          s.querySelector('.lcln-ls-card-text').textContent = d.text;
+          s.querySelector('img').alt = d.title;
+          s.querySelector('.lcln-ls-photo').dataset.i = i;
+          f1.appendChild(s); slides.push(s);
+      
+          var b = document.createElement('button');
+          b.className = 'lcln-ls-seg'; b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label','Ảnh ' + (i+1));
+          b.innerHTML = '<span class="lcln-ls-seg-bar"><span class="lcln-ls-seg-fill"></span></span>';
+          f2.appendChild(b); segs.push(b);
+        });
+        slidesBox.appendChild(f1); progress.appendChild(f2);
+      }
+      buildStoryDom(lclnData);
+      window.addEventListener('lcln-story-updated', function(e) {
+        if (Array.isArray(e.detail) && e.detail.length) {
+          buildStoryDom(e.detail);
+          render();
+        }
       });
-      slidesBox.appendChild(f1); progress.appendChild(f2);
     
       /* ---- Tải ảnh lười: chỉ slide hiện tại ±1 ---- */
       function loadImg(i){
@@ -1515,6 +1560,7 @@ export function WeddingInteractions() {
     
       /* ---- Tự chạy: thanh tiến trình chạy xong => sang ảnh kế (không dùng timer) ---- */
       progress.addEventListener('animationend',function(e){
+        if(isPreview) return;
         if(e.animationName!=='lcln-ls-fill') return;
         if(cur<N-1) go(cur+1);
         else { cur = -1; lock=false; go(0); }                 /* hết vòng => quay lại ảnh đầu */
@@ -1648,6 +1694,13 @@ export function WeddingInteractions() {
         }
         if (nav) nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.side === side));
         applyWeddingTexts(c.texts);
+        applyWeddingTextStyles(c.textStyles);
+        applyCustomImages(c.images);
+        applySliderImages(c.sliderImages);
+        applyStoryItems(c.story);
+        applyElementPositions(c.elementPositions);
+        applyAudioSettings(c.audio);
+        applyWidgetSettings(c.widget);
         applyGiftSettings(c.gifts);
         document.documentElement.dataset.side = side;
       }
@@ -1709,7 +1762,7 @@ export function WeddingInteractions() {
       let started = false;
       window.lclnReveal = {
         start() {
-          if (started) return;
+          if (started || isPreview) return;
           started = true;
           if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
           const io = new IntersectionObserver(
@@ -1742,6 +1795,120 @@ export function WeddingInteractions() {
     document.querySelectorAll('#qrModal .qr-card').forEach((card, index) => {
       card.querySelector('button.primary')?.addEventListener('click', (event) => dl(index === 0 ? 'qr1' : 'qr2', index === 0 ? 'chu-re' : 'co-dau', event.currentTarget));
     });
+
+    // ==========================================
+    // TỰ ĐỘNG CUỘN TRANG KHI ĐÓNG INTRO (CLIENT)
+    // Dừng khi chạm/tương tác; tự cuộn tiếp theo hướng người dùng vừa cuộn
+    // ==========================================
+    (function () {
+      if (isPreview) return;
+      let active = false;
+      let paused = false;
+      let direction = 1; // 1: xuống, -1: lên
+      let rafId = 0;
+      let resumeTimer = 0;
+      let lastTime = 0;
+      let lastScrollY = window.scrollY;
+      let touchStartY = 0;
+      let carry = 0;
+      const SPEED_PX_PER_SEC = 65;
+
+      function isModalOrInputActive() {
+        if (document.getElementById("qrModal")?.classList.contains("show")) return true;
+        if (!document.getElementById("js-modal-rsvp")?.classList.contains("is-hidden")) return true;
+        if (!document.getElementById("js-modal-profile")?.classList.contains("is-hidden")) return true;
+        if (document.getElementById("imageViewerModal")?.classList.contains("is-active")) return true;
+        if (document.getElementById("lcln-ls-viewer")?.classList.contains("lcln-ls-open")) return true;
+        const el = document.activeElement;
+        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return true;
+        return false;
+      }
+
+      function pauseAndScheduleResume(delayMs = 1200) {
+        if (!active) return;
+        paused = true;
+        if (resumeTimer) clearTimeout(resumeTimer);
+        resumeTimer = window.setTimeout(() => {
+          paused = false;
+          lastTime = 0;
+          lastScrollY = window.scrollY;
+        }, delayMs);
+      }
+
+      function step(now) {
+        if (!active) return;
+        if (!paused && window.isPageActive && !document.hidden && !isModalOrInputActive()) {
+          if (!lastTime) lastTime = now;
+          const dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+          carry += direction * SPEED_PX_PER_SEC * dt;
+          const delta = carry > 0 ? Math.floor(carry) : Math.ceil(carry);
+          if (delta !== 0) {
+            carry -= delta;
+            const docEl = document.scrollingElement || document.documentElement;
+            const maxScroll = Math.max(0, docEl.scrollHeight - window.innerHeight);
+            const curY = window.scrollY || docEl.scrollTop || 0;
+            const nextY = Math.max(0, Math.min(maxScroll, curY + delta));
+            window.scrollTo({ top: nextY, behavior: "instant" });
+            lastScrollY = nextY;
+          }
+        } else {
+          lastTime = 0;
+        }
+        rafId = requestAnimationFrame(step);
+      }
+
+      window.addEventListener("pointerdown", () => pauseAndScheduleResume(1400), { passive: true });
+      window.addEventListener("touchstart", (e) => {
+        touchStartY = e.touches?.[0]?.clientY ?? 0;
+        pauseAndScheduleResume(1400);
+      }, { passive: true });
+      window.addEventListener("touchmove", (e) => {
+        const y = e.touches?.[0]?.clientY ?? touchStartY;
+        if (Math.abs(y - touchStartY) > 4) {
+          direction = y < touchStartY ? 1 : -1;
+          touchStartY = y;
+        }
+        pauseAndScheduleResume(1400);
+      }, { passive: true });
+      window.addEventListener("wheel", (e) => {
+        if (Math.abs(e.deltaY) > 1) direction = e.deltaY > 0 ? 1 : -1;
+        pauseAndScheduleResume(1200);
+      }, { passive: true });
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") direction = 1;
+        else if (e.key === "ArrowUp" || e.key === "PageUp") direction = -1;
+        pauseAndScheduleResume(1400);
+      }, { passive: true });
+      window.addEventListener("scroll", () => {
+        if (!paused) return;
+        const curY = window.scrollY;
+        if (curY > lastScrollY + 1) direction = 1;
+        else if (curY < lastScrollY - 1) direction = -1;
+        lastScrollY = curY;
+      }, { passive: true });
+
+      window.lclnAutoScroll = {
+        start() {
+          if (active) return;
+          active = true;
+          paused = false;
+          direction = 1;
+          lastTime = 0;
+          lastScrollY = window.scrollY;
+          rafId = requestAnimationFrame(step);
+        },
+        stop() {
+          active = false;
+          if (rafId) cancelAnimationFrame(rafId);
+          if (resumeTimer) clearTimeout(resumeTimer);
+        },
+      };
+
+      if (!document.getElementById("lcln-in-weddingIntro")) {
+        window.lclnAutoScroll.start();
+      }
+    })();
     
   }, []);
   return null;

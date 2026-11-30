@@ -1,13 +1,15 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { weddingSettings } from "@/lib/db/schema/wedding";
+import { weddingAlbumFiles, weddingSettings } from "@/lib/db/schema/wedding";
 import { v2 as cloudinary } from "cloudinary";
 import { requireAdmin } from "@/lib/admin/session";
 import { getAlbum, getSideSettings, type AlbumImage, type Side, type SideSettings } from "@/lib/admin/settings";
-import { editableTextSelectors, type WeddingTexts } from "@/components/layout/editable-text";
+import { editableTextSelectors, type WeddingTexts, type WeddingTextStyles } from "@/components/layout/editable-text";
 import type { GiftSettings } from "@/components/layout/gift-settings";
+import type { AudioSettings, ElementPositions, SliderImageItem, StoryItem, WeddingImages, WidgetSettings } from "@/components/layout/wedding-customizer";
 import { revalidatePath } from "next/cache";
+import crypto from "crypto";
 
 export async function getPublicWeddingSettings() {
   const [trai, gai, album] = await Promise.all([getSideSettings("trai"), getSideSettings("gai"), getAlbum()]);
@@ -55,6 +57,14 @@ export async function saveSide(side: Side, data: SideSettings) {
   } else {
     value.gifts = existing.gifts;
   }
+  value.textStyles = data.textStyles && typeof data.textStyles === "object" && !Array.isArray(data.textStyles) ? data.textStyles as WeddingTextStyles : existing.textStyles;
+  value.images = data.images && typeof data.images === "object" && !Array.isArray(data.images) ? data.images as WeddingImages : existing.images;
+  value.sliderImages = Array.isArray(data.sliderImages) ? data.sliderImages.slice(0, 50) as SliderImageItem[] : existing.sliderImages;
+  value.story = Array.isArray(data.story) ? data.story.slice(0, 50) as StoryItem[] : existing.story;
+  value.elementPositions = data.elementPositions && typeof data.elementPositions === "object" && !Array.isArray(data.elementPositions) ? data.elementPositions as ElementPositions : existing.elementPositions;
+  value.audio = data.audio && typeof data.audio === "object" ? data.audio as AudioSettings : existing.audio;
+  value.widget = data.widget && typeof data.widget === "object" ? data.widget as WidgetSettings : existing.widget;
+
   await save(`side:${side}`, value);
   revalidatePath("/"); revalidatePath("/nha-gai");
   return { success: true };
@@ -62,7 +72,12 @@ export async function saveSide(side: Side, data: SideSettings) {
 export async function saveAlbum(images: AlbumImage[]) {
   await requireAdmin();
   if (!Array.isArray(images) || images.length > 200) throw new Error("Danh sách ảnh không hợp lệ.");
-  const clean = images.map((image) => ({ url: typeof image?.url === "string" ? image.url.trim() : "", caption: typeof image?.caption === "string" ? image.caption.trim() : "" }));
+  const clean: AlbumImage[] = images.map((image) => ({
+    url: typeof image?.url === "string" ? image.url.trim() : "",
+    caption: typeof image?.caption === "string" ? image.caption.trim() : "",
+    ...(typeof image?.width === "number" && Number.isFinite(image.width) && image.width >= 60 && image.width <= 1200 ? { width: Math.round(image.width) } : {}),
+    ...(typeof image?.height === "number" && Number.isFinite(image.height) && image.height >= 60 && image.height <= 1600 ? { height: Math.round(image.height) } : {}),
+  }));
   if (clean.some(({ url, caption }) => url.length > 2000 || caption.length > 180 || !(url.startsWith("/asset/") || url.startsWith("/uploads/") || /^\/api\/album-file\/[0-9a-f-]{36}$/.test(url) || (url.startsWith("https://") && validUrl(url))))) throw new Error("Đường dẫn ảnh không hợp lệ.");
   await save("album", clean);
   revalidatePath("/album");
@@ -78,7 +93,11 @@ export async function uploadAlbumImage(file: File): Promise<{ url: string; error
   const webp = bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
   const mimeType = jpeg ? "image/jpeg" : png ? "image/png" : webp ? "image/webp" : "";
   if (!mimeType) throw new Error("Chỉ hỗ trợ ảnh JPEG, PNG và WebP.");
-  if (!process.env.CLOUDINARY_URL) return { error: "Chưa cấu hình Cloudinary trên máy chủ." };
+  if (!process.env.CLOUDINARY_URL) {
+    const id = crypto.randomUUID();
+    await db.insert(weddingAlbumFiles).values({ id, mimeType, data: bytes.toString("base64") });
+    return { url: `/api/album-file/${id}` };
+  }
   return await new Promise<{ url: string; error?: never } | { error: string; url?: never }>((resolve) => {
     const stream = cloudinary.uploader.upload_stream(
       { folder: "wedding-nhat-hoai", resource_type: "image" },
@@ -91,4 +110,20 @@ export async function uploadAlbumImage(file: File): Promise<{ url: string; error
     stream.on("error", () => resolve({ error: "Không thể tải ảnh lên Cloudinary. Vui lòng thử lại." }));
     stream.end(bytes);
   });
+}
+
+export async function uploadAudioFile(file: File): Promise<{ url: string; error?: never } | { error: string; url?: never }> {
+  await requireAdmin();
+  if (!file || typeof file.arrayBuffer !== "function" || file.size < 128 || file.size > 10 * 1024 * 1024) {
+    return { error: "Chọn tệp MP3 không quá 10 MB." };
+  }
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const isId3 = bytes.toString("ascii", 0, 3) === "ID3";
+  const isMpegFrame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  if (!isId3 && !isMpegFrame && !file.type.includes("mpeg") && !file.name.toLowerCase().endsWith(".mp3")) {
+    return { error: "Chỉ hỗ trợ tệp âm thanh MP3." };
+  }
+  const id = crypto.randomUUID();
+  await db.insert(weddingAlbumFiles).values({ id, mimeType: "audio/mpeg", data: bytes.toString("base64") });
+  return { url: `/api/album-file/${id}` };
 }

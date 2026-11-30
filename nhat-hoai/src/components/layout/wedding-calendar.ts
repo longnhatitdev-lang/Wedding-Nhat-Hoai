@@ -20,12 +20,14 @@ export function renderWeddingDate(date: string, time: string) {
   if (!data) return;
   const { year, month, day, weekday } = data;
   const pad = (value: number) => String(value).padStart(2, "0");
+  const timeMatch = /^(\d{1,2}):(\d{2})/.exec((time || "").trim());
+  const normalizedTime = timeMatch ? `${pad(Math.min(23, Number(timeMatch[1])))}:${pad(Math.min(59, Number(timeMatch[2])))}` : "";
   window.dispatchEvent(new CustomEvent("wedding-date-change", { detail: date }));
   const countdown = document.querySelector<HTMLElement>(".countdown-card");
-  if (countdown && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) countdown.dataset.weddingDate = `${date}T${time}`;
+  if (countdown && normalizedTime) countdown.dataset.weddingDate = `${date}T${normalizedTime}`;
   const dayTime = document.querySelector(".thu-gio");
   if (dayTime?.children[0]) dayTime.children[0].textContent = weekdayNames[weekday];
-  if (dayTime?.children[1] && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) dayTime.children[1].textContent = time.replace(":", " giờ ");
+  if (dayTime?.children[1] && normalizedTime) dayTime.children[1].textContent = normalizedTime.replace(":", " giờ ");
   const dateElement = document.querySelector(".ngay");
   if (dateElement?.children[0]) dateElement.children[0].textContent = pad(day);
   const monthYear = dateElement?.querySelectorAll(".thang span");

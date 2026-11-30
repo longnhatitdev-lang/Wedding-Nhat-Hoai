@@ -2,12 +2,29 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { weddingSettings } from "@/lib/db/schema/wedding";
 import type { GiftSettings } from "@/components/layout/gift-settings";
-import type { WeddingTexts } from "@/components/layout/editable-text";
+import type { WeddingTextStyles, WeddingTexts } from "@/components/layout/editable-text";
+import type { AudioSettings, ElementPositions, SliderImageItem, StoryItem, WeddingImages, WidgetSettings } from "@/components/layout/wedding-customizer";
 import { sides } from "@/components/layout/wedding-data";
 
 export type Side = "trai" | "gai";
-export type SideSettings = { date: string; time: string; address: string; map: string; embed: string; lunar: string; texts?: WeddingTexts; gifts?: GiftSettings };
-export type AlbumImage = { url: string; caption: string };
+export type SideSettings = {
+  date: string;
+  time: string;
+  address: string;
+  map: string;
+  embed: string;
+  lunar: string;
+  texts?: WeddingTexts;
+  textStyles?: WeddingTextStyles;
+  gifts?: GiftSettings;
+  images?: WeddingImages;
+  sliderImages?: SliderImageItem[];
+  story?: StoryItem[];
+  elementPositions?: ElementPositions;
+  audio?: AudioSettings;
+  widget?: WidgetSettings;
+};
+export type AlbumImage = { url: string; caption: string; width?: number; height?: number };
 export const defaultAlbum: AlbumImage[] = ["/asset/img/aaa.PNG", "/asset/img/mau1.webp", "/asset/img/mau13.webp", "/asset/img/mau2.webp"].map((url) => ({ url, caption: "" }));
 
 export async function readSetting<T>(key: string, fallback: T): Promise<T> {
