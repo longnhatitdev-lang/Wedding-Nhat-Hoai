@@ -6,7 +6,7 @@ import * as schema from "@/lib/db/schema/auth";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
-  trustedOrigins: ["https://test.aiempie.cloud"],
+  trustedOrigins: ["https://test.aiempie.cloud", "https://test.aiempie.com"],
   emailAndPassword: { enabled: true, disableSignUp: true },
   plugins: [username()],
   disabledPaths: ["/sign-in/email"],
