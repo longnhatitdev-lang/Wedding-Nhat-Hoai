@@ -1,6 +1,6 @@
 // @ts-nocheck
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { renderWeddingDate } from "./wedding-calendar";
 import { applyGiftSettings } from "./gift-settings";
 import { applyWeddingTexts, applyWeddingTextStyles } from "./editable-text";
@@ -13,9 +13,16 @@ import {
   applyVenueVideo,
   applyWidgetSettings,
 } from "./wedding-customizer";
+import { useAutoScroll } from "./useAutoScroll";
 
 /** Mounts the wedding animations and DOM interactions after the invitation has rendered. */
 export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean }) {
+  const autoScroll = useAutoScroll({ speed: 1.2 });
+  const autoScrollRef = useRef(autoScroll);
+  useEffect(() => {
+    autoScrollRef.current = autoScroll;
+  }, [autoScroll]);
+
   useEffect(() => {
     function onWeddingReady(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn, { once: true }); else queueMicrotask(fn); }
     // ==========================================
@@ -1800,118 +1807,18 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
 
     // ==========================================
     // TỰ ĐỘNG CUỘN TRANG KHI ĐÓNG INTRO (CLIENT)
-    // Dừng khi chạm/tương tác; tự cuộn tiếp theo hướng người dùng vừa cuộn
     // ==========================================
-    (function () {
-      if (isPreview) return;
-      let active = false;
-      let paused = false;
-      let direction = 1; // 1: xuống, -1: lên
-      let rafId = 0;
-      let resumeTimer = 0;
-      let lastTime = 0;
-      let lastScrollY = window.scrollY;
-      let touchStartY = 0;
-      let carry = 0;
-      const SPEED_PX_PER_SEC = 65;
-
-      function isModalOrInputActive() {
-        if (document.getElementById("qrModal")?.classList.contains("show")) return true;
-        if (!document.getElementById("js-modal-rsvp")?.classList.contains("is-hidden")) return true;
-        if (!document.getElementById("js-modal-profile")?.classList.contains("is-hidden")) return true;
-        if (document.getElementById("imageViewerModal")?.classList.contains("is-active")) return true;
-        if (document.getElementById("lcln-ls-viewer")?.classList.contains("lcln-ls-open")) return true;
-        const el = document.activeElement;
-        if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return true;
-        return false;
-      }
-
-      function pauseAndScheduleResume(delayMs = 1200) {
-        if (!active) return;
-        paused = true;
-        if (resumeTimer) clearTimeout(resumeTimer);
-        resumeTimer = window.setTimeout(() => {
-          paused = false;
-          lastTime = 0;
-          lastScrollY = window.scrollY;
-        }, delayMs);
-      }
-
-      function step(now) {
-        if (!active) return;
-        if (!paused && window.isPageActive && !document.hidden && !isModalOrInputActive()) {
-          if (!lastTime) lastTime = now;
-          const dt = Math.min(0.05, (now - lastTime) / 1000);
-          lastTime = now;
-          carry += direction * SPEED_PX_PER_SEC * dt;
-          const delta = carry > 0 ? Math.floor(carry) : Math.ceil(carry);
-          if (delta !== 0) {
-            carry -= delta;
-            const docEl = document.scrollingElement || document.documentElement;
-            const maxScroll = Math.max(0, docEl.scrollHeight - window.innerHeight);
-            const curY = window.scrollY || docEl.scrollTop || 0;
-            const nextY = Math.max(0, Math.min(maxScroll, curY + delta));
-            window.scrollTo({ top: nextY, behavior: "instant" });
-            lastScrollY = nextY;
-          }
-        } else {
-          lastTime = 0;
-        }
-        rafId = requestAnimationFrame(step);
-      }
-
-      window.addEventListener("pointerdown", () => pauseAndScheduleResume(1400), { passive: true });
-      window.addEventListener("touchstart", (e) => {
-        touchStartY = e.touches?.[0]?.clientY ?? 0;
-        pauseAndScheduleResume(1400);
-      }, { passive: true });
-      window.addEventListener("touchmove", (e) => {
-        const y = e.touches?.[0]?.clientY ?? touchStartY;
-        if (Math.abs(y - touchStartY) > 4) {
-          direction = y < touchStartY ? 1 : -1;
-          touchStartY = y;
-        }
-        pauseAndScheduleResume(1400);
-      }, { passive: true });
-      window.addEventListener("wheel", (e) => {
-        if (Math.abs(e.deltaY) > 1) direction = e.deltaY > 0 ? 1 : -1;
-        pauseAndScheduleResume(1200);
-      }, { passive: true });
-      window.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " ") direction = 1;
-        else if (e.key === "ArrowUp" || e.key === "PageUp") direction = -1;
-        pauseAndScheduleResume(1400);
-      }, { passive: true });
-      window.addEventListener("scroll", () => {
-        if (!paused) return;
-        const curY = window.scrollY;
-        if (curY > lastScrollY + 1) direction = 1;
-        else if (curY < lastScrollY - 1) direction = -1;
-        lastScrollY = curY;
-      }, { passive: true });
-
-      window.lclnAutoScroll = {
-        start() {
-          if (active) return;
-          active = true;
-          paused = false;
-          direction = 1;
-          lastTime = 0;
-          lastScrollY = window.scrollY;
-          rafId = requestAnimationFrame(step);
-        },
-        stop() {
-          active = false;
-          if (rafId) cancelAnimationFrame(rafId);
-          if (resumeTimer) clearTimeout(resumeTimer);
-        },
-      };
-
-      if (!document.getElementById("lcln-in-weddingIntro")) {
-        window.lclnAutoScroll.start();
-      }
-    })();
-    
+    window.lclnAutoScroll = {
+      start() {
+        if (!isPreview) autoScrollRef.current.start();
+      },
+      stop() {
+        autoScrollRef.current.stop();
+      },
+    };
+    if (!isPreview && !document.getElementById("lcln-in-weddingIntro")) {
+      window.lclnAutoScroll.start();
+    }
   }, []);
   return null;
 }
