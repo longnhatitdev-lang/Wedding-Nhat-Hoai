@@ -61,6 +61,7 @@ export async function saveSide(side: Side, data: SideSettings) {
   value.images = data.images && typeof data.images === "object" && !Array.isArray(data.images) ? data.images as WeddingImages : existing.images;
   value.sliderImages = Array.isArray(data.sliderImages) ? data.sliderImages.slice(0, 50) as SliderImageItem[] : existing.sliderImages;
   value.story = Array.isArray(data.story) ? data.story.slice(0, 50) as StoryItem[] : existing.story;
+  value.videoUrl = typeof data.videoUrl === "string" ? data.videoUrl.trim().slice(0, 2000) : existing.videoUrl;
   value.elementPositions = data.elementPositions && typeof data.elementPositions === "object" && !Array.isArray(data.elementPositions) ? data.elementPositions as ElementPositions : existing.elementPositions;
   value.audio = data.audio && typeof data.audio === "object" ? data.audio as AudioSettings : existing.audio;
   value.widget = data.widget && typeof data.widget === "object" ? data.widget as WidgetSettings : existing.widget;

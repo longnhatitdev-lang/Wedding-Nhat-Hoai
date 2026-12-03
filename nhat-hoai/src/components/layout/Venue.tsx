@@ -15,6 +15,9 @@ export function Venue() {
       <span className="icon">📍</span> Chỉ Đường
     </a>
   </div>
+  <div className="content_video" id="lcln-venue-video" data-drag-key="card:video" data-empty="true">
+    <div className="content_video__empty">🎬 Chưa có video — Nhấn để thêm link video</div>
+  </div>
 </section>
 
   );

@@ -10,6 +10,7 @@ import {
   applyElementPositions,
   applySliderImages,
   applyStoryItems,
+  applyVenueVideo,
   applyWidgetSettings,
 } from "./wedding-customizer";
 
@@ -1698,6 +1699,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         applyCustomImages(c.images);
         applySliderImages(c.sliderImages);
         applyStoryItems(c.story);
+        applyVenueVideo(c.videoUrl);
         applyElementPositions(c.elementPositions);
         applyAudioSettings(c.audio);
         applyWidgetSettings(c.widget);

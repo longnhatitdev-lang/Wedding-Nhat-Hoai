@@ -13,6 +13,7 @@ export type SideSettings = {
   address: string;
   map: string;
   embed: string;
+  videoUrl?: string;
   lunar: string;
   texts?: WeddingTexts;
   textStyles?: WeddingTextStyles;

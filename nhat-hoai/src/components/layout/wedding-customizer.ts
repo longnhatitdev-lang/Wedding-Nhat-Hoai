@@ -110,3 +110,75 @@ export function applyWidgetSettings(widget?: WidgetSettings) {
   if (msgerShareEl) msgerShareEl.href = cfg.messengerShare || defaultWidgetSettings.messengerShare;
   if (copyEl) copyEl.dataset.copyUrl = cfg.copyLink || "";
 }
+
+export function resolveVideoEmbed(rawInput: string): { kind: "iframe" | "video"; src: string } | null {
+  let raw = rawInput.trim();
+  if (!raw) return null;
+  if (raw.startsWith("<")) {
+    const match = /src=["']([^"']+)["']/i.exec(raw);
+    if (match) raw = match[1].trim();
+  }
+  if (!raw) return null;
+
+  // YouTube watch / share / shorts / embed
+  const ytMatch =
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/i.exec(raw);
+  if (ytMatch) {
+    return { kind: "iframe", src: `https://www.youtube.com/embed/${ytMatch[1]}` };
+  }
+
+  // Vimeo
+  const vimeoMatch = /vimeo\.com\/(?:video\/)?(\d+)/i.exec(raw);
+  if (vimeoMatch) {
+    return { kind: "iframe", src: `https://player.vimeo.com/video/${vimeoMatch[1]}` };
+  }
+
+  // Google Drive
+  const driveMatch = /drive\.google\.com\/file\/d\/([^/]+)/i.exec(raw);
+  if (driveMatch) {
+    return { kind: "iframe", src: `https://drive.google.com/file/d/${driveMatch[1]}/preview` };
+  }
+
+  // Direct video files
+  if (/\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(raw) || raw.startsWith("/asset/") || raw.startsWith("/api/")) {
+    return { kind: "video", src: raw };
+  }
+
+  // Other https embed URL
+  if (/^https?:\/\//i.test(raw)) {
+    return { kind: "iframe", src: raw };
+  }
+  return null;
+}
+
+export function applyVenueVideo(videoUrl?: string) {
+  const container = document.getElementById("lcln-venue-video");
+  if (!container) return;
+  const resolved = videoUrl ? resolveVideoEmbed(videoUrl) : null;
+  container.innerHTML = "";
+  if (!resolved) {
+    container.dataset.empty = "true";
+    const placeholder = document.createElement("div");
+    placeholder.className = "content_video__empty";
+    placeholder.textContent = "🎬 Chưa có video — Nhấn để thêm link video";
+    container.appendChild(placeholder);
+    return;
+  }
+  delete container.dataset.empty;
+  if (resolved.kind === "video") {
+    const video = document.createElement("video");
+    video.src = resolved.src;
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    container.appendChild(video);
+  } else {
+    const iframe = document.createElement("iframe");
+    iframe.src = resolved.src;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+    iframe.allowFullscreen = true;
+    iframe.loading = "lazy";
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    container.appendChild(iframe);
+  }
+}

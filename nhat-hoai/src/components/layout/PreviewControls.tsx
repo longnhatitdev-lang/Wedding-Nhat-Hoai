@@ -19,6 +19,7 @@ import {
   applyElementPositions,
   applySliderImages,
   applyStoryItems,
+  applyVenueVideo,
   applyWidgetSettings,
   defaultAudioSettings,
   defaultWidgetSettings,
@@ -41,6 +42,7 @@ type ActiveModal =
   | { type: "story" }
   | { type: "datetime" }
   | { type: "map" }
+  | { type: "video" }
   | { type: "gift" }
   | { type: "audio" }
   | { type: "widget" };
@@ -380,6 +382,14 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
         return;
       }
 
+      // Venue video frame
+      if (target.closest(".content_video")) {
+        event.preventDefault();
+        event.stopPropagation();
+        setModal({ type: "video" });
+        return;
+      }
+
       // Calendar or Countdown (except editable text inside)
       const editTextEl = target.closest<HTMLElement>("[data-edit-key]");
       if (target.closest(".calendar-card, .countdown-card, .date-top") && !editTextEl) {
@@ -564,6 +574,10 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
   useEffect(() => {
     applyWidgetSettings(settings.widget);
   }, [settings.widget]);
+
+  useEffect(() => {
+    applyVenueVideo(settings.videoUrl);
+  }, [settings.videoUrl]);
 
   const updateTextStyle = (key: string, patch: Partial<TextStyleConfig>) => {
     updateSettingsWithHistory((prev) => {
@@ -1217,6 +1231,44 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
                   />
                 </label>
                 <div className="lcln-admin-btn-row">
+                  <button type="button" className="lcln-admin-btn lcln-admin-btn--primary" onClick={() => setModal(null)}>
+                    Xong
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* VIDEO MODAL */}
+            {modal.type === "video" && (
+              <>
+                <div className="lcln-admin-modal__head">
+                  <h3>Chỉnh sửa Video</h3>
+                  <button type="button" className="lcln-admin-modal__close" onClick={() => setModal(null)}>×</button>
+                </div>
+                <label className="lcln-admin-field">
+                  Link video (YouTube, Vimeo, Google Drive, MP4 hoặc thẻ &lt;iframe&gt;)
+                  <textarea
+                    rows={3}
+                    value={settings.videoUrl || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateSettingsWithHistory((p) => ({ ...p, videoUrl: val }));
+                    }}
+                    placeholder="https://www.youtube.com/watch?v=... hoặc https://.../video.mp4"
+                  />
+                </label>
+                <div className="lcln-admin-btn-row">
+                  <button
+                    type="button"
+                    className="lcln-admin-btn lcln-admin-btn--danger"
+                    onClick={() => {
+                      updateSettingsWithHistory((p) => ({ ...p, videoUrl: "" }));
+                      showToast("Đã xoá video. Nhấn Lưu trong menu để xuất bản.");
+                      setModal(null);
+                    }}
+                  >
+                    Xoá video
+                  </button>
                   <button type="button" className="lcln-admin-btn lcln-admin-btn--primary" onClick={() => setModal(null)}>
                     Xong
                   </button>
