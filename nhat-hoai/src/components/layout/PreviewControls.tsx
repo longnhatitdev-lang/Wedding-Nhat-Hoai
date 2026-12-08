@@ -55,7 +55,10 @@ type UndoSnapshot = {
 };
 
 const FONT_OPTIONS = [
-  { label: "Mặc định", value: "" },
+  { label: "Mặc định (Thư pháp)", value: "" },
+  { label: "Thư pháp (Dancing Script)", value: "var(--font-dancing-script), cursive, serif" },
+  { label: "Thư pháp bay bổng (Great Vibes)", value: "var(--font-great-vibes), var(--font-dancing-script), cursive" },
+  { label: "Thư pháp cổ điển (Charm)", value: "var(--font-charm), Georgia, serif" },
   { label: "Playfair Display", value: "var(--font-playfair-display), Georgia, serif" },
   { label: "Be Vietnam Pro", value: "var(--font-be-vietnam-pro), Arial, sans-serif" },
   { label: "Georgia", value: "Georgia, serif" },

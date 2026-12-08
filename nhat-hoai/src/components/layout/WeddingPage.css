@@ -3214,3 +3214,65 @@ body.wedding-preview [data-edit-key]:empty::before { content: attr(data-placehol
 .preview-gift { margin-top: 10px; padding: 8px; border: 1px solid #dfd0ca; border-radius: 8px; }
 .preview-gift legend { padding: 0 5px; font-weight: 700; }
 .preview-gift__qr { display: block; width: 96px; height: 96px; margin-top: 8px; object-fit: contain; background: white; }
+
+/* ===== Phông thư pháp tiếng Việt ===== */
+.title-big span,
+.lcln-title,
+.lcln-ls-v-title,
+.lcln-ls-card-title,
+.lcln-celebration__box h2,
+.wedding-modal__box h2,
+.wedding-modal__box h3 {
+  font-family: var(--font-dancing-script), var(--font-great-vibes), cursive, serif;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.5px;
+}
+.lcln-in-couple-names {
+  font-family: var(--font-great-vibes), var(--font-dancing-script), cursive, serif;
+}
+.title-big span { font-size: 46px; }
+.lcln-title { font-size: 34px; }
+
+/* ===== Chống giật khi cuộn ===== */
+html { scroll-behavior: auto !important; }
+.float-swing, .wedding-comment-bar, #toggleWallBtn, .wedding-widget-wrapper { will-change: transform; }
+
+/* ===== Lớp chắn bản đồ / video: cho phép cuộn trang khi chạm ===== */
+.content_map, .content_video { touch-action: pan-y; }
+.lcln-embed-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 10px;
+  background: transparent;
+  touch-action: pan-y;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.lcln-embed-shield__hint {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+.content_map.is-interactive .lcln-embed-shield,
+.content_video.is-interactive .lcln-embed-shield { display: none; }
+
+/* ===== Ô nhập lời chúc: 35% khi trống, 100% khi nhập ===== */
+.wedding-comment-bar { width: 35%; max-width: none; min-width: 150px; }
+.wedding-comment-bar:focus-within,
+.wedding-comment-bar:has(.wedding-input--comment:not(:placeholder-shown)) {
+  width: calc(100% - 2rem);
+  max-width: none;
+}
+@media screen and (max-width: 480px) {
+  .wedding-comment-bar:focus-within,
+  .wedding-comment-bar:has(.wedding-input--comment:not(:placeholder-shown)) { width: calc(100% - 20px); }
+}
+.wedding-comment-bar { transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.3s, box-shadow 0.3s, background 0.3s; }

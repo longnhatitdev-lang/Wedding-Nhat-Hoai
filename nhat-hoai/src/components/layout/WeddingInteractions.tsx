@@ -587,19 +587,27 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         DOM.modalProfile.classList.add("is-hidden");
         checkLock();
       });
+      function openProfileModal() {
+        const msgEl = document.getElementById("js-profile-msg");
+        if (msgEl && !msgEl.value && DOM.commentInput.value) msgEl.value = DOM.commentInput.value;
+        DOM.modalProfile.classList.remove("is-hidden");
+      }
       DOM.commentInput.addEventListener("click", () => {
-        if (!getP()) DOM.modalProfile.classList.remove("is-hidden");
+        if (!getP()) openProfileModal();
       });
       DOM.commentInput.addEventListener("focus", (e) => {
         if (!getP()) {
           e.target.blur();
-          DOM.modalProfile.classList.remove("is-hidden");
+          openProfileModal();
         }
       });
     
-      document.getElementById("js-save-profile").addEventListener("click", () => {
+      document.getElementById("js-save-profile").addEventListener("click", async () => {
         const name = document.getElementById("js-profile-name").value.trim();
-        let ok = true;
+        const msgEl = document.getElementById("js-profile-msg");
+        const msg = msgEl.value.trim();
+        document.getElementById("js-profile-msg-error").classList.toggle("is-show", !msg);
+        let ok = Boolean(msg);
         if (!name) {
           document.getElementById("js-profile-name-error").classList.add("is-show");
           ok = false;
@@ -611,24 +619,29 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         if (!ok) return;
         saveP({ name, side: tempSide });
         document.getElementById("js-rsvp-name").value = name;
-        DOM.modalProfile.classList.add("is-hidden");
         checkLock();
+        const sent = await sendLive(msg);
+        if (sent) {
+          msgEl.value = "";
+          DOM.modalProfile.classList.add("is-hidden");
+        }
       });
     
       async function notifyTelegram() { /* Đã thông báo khi lưu trên server. */ }
-      async function sendLive() {
-        const txt = DOM.commentInput.value.trim();
-        if (!txt) return;
+      async function sendLive(textOverride) {
+        const fromModal = typeof textOverride === "string";
+        const txt = (fromModal ? textOverride : DOM.commentInput.value).trim();
+        if (!txt) return false;
         if (!getP()) {
-          DOM.modalProfile.classList.remove("is-hidden");
-          return;
+          openProfileModal();
+          return false;
         }
         const p = getP();
-        if (!(await validate(p.name, txt))) return;
+        if (!(await validate(p.name, txt))) return false;
         let row;
         try {
           row = await lclnWallRequest("POST", { name: p.name, side: p.side, status: "live", guests: 0, message: txt });
-        } catch (error) { toast(error.message); return; }
+        } catch (error) { toast(error.message); return false; }
         wallCache.push(row);
         const sentItem = render(row);
         lclnCelebrate("Cảm ơn quý khách đã gửi lời chúc/ tham gia tiệc cưới đến gia đình chúng tôi.", () => {
@@ -641,12 +654,49 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
           side: p.side,
           message: txt,
         });
+        return true;
       }
-      document.getElementById("js-send-live").addEventListener("click", sendLive);
+      document.getElementById("js-send-live").addEventListener("click", () => sendLive());
       DOM.commentInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") sendLive();
       });
     
+      // Lớp chắn bản đồ/video: chạm 1 lần để tương tác, chạm ra ngoài để trả lại thao tác cuộn trang
+      const embedBoxes = [".content_map", ".content_video"];
+      document.addEventListener("click", (e) => {
+        const shield = e.target instanceof Element ? e.target.closest(".lcln-embed-shield") : null;
+        if (shield) shield.parentElement.classList.add("is-interactive");
+      });
+      const releaseEmbeds = (e) => {
+        embedBoxes.forEach((sel) => {
+          const box = document.querySelector(sel);
+          if (box && box.classList.contains("is-interactive") && !(e.target instanceof Node && box.contains(e.target))) {
+            box.classList.remove("is-interactive");
+          }
+        });
+      };
+      document.addEventListener("touchstart", releaseEmbeds, { passive: true });
+      document.addEventListener("pointerdown", releaseEmbeds, { passive: true });
+      window.addEventListener("scroll", () => {
+        embedBoxes.forEach((sel) => {
+          const box = document.querySelector(sel);
+          if (!box || !box.classList.contains("is-interactive")) return;
+          const r = box.getBoundingClientRect();
+          if (r.bottom < 0 || r.top > window.innerHeight) box.classList.remove("is-interactive");
+        });
+      }, { passive: true });
+
+      // Tắt tự cuộn khi đang tương tác (modal mở, đang nhập liệu)
+      const syncAutoScrollBlock = () => {
+        const modalOpen = Boolean(document.querySelector(".wedding-modal:not(.is-hidden), #qrModal.show, .lightbox-modal.is-active, .lcln-ls-viewer.lcln-ls-open"));
+        const ae = document.activeElement;
+        const typing = Boolean(ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable));
+        autoScrollRef.current.setBlocked("interaction", modalOpen || typing);
+      };
+      new MutationObserver(syncAutoScrollBlock).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
+      document.addEventListener("focusin", syncAutoScrollBlock);
+      document.addEventListener("focusout", () => setTimeout(syncAutoScrollBlock, 0));
+
       // RSVP
       let rsvpSide = null,
         rsvpStatus = null,

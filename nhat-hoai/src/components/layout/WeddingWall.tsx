@@ -90,9 +90,9 @@ export function WeddingWall() {
   <div id="js-modal-profile" className="wedding-modal is-hidden">
     <div className="wedding-modal__box">
       <button id="js-close-profile" className="wedding-btn--close">x</button>
-      <h3>Bạn là ai nè?</h3>
+      <h3>Gửi lời chúc</h3>
       <div className="wedding-form__group">
-        <label>Tên</label><input id="js-profile-name" className="wedding-form__input" placeholder="Nhập tên" />
+        <label>Tên</label><input id="js-profile-name" className="wedding-form__input" placeholder="Nhập tên của bạn" />
         <p id="js-profile-name-error" className="wedding-form__error">
           Nhập tên đi 🥺
         </p>
@@ -100,8 +100,8 @@ export function WeddingWall() {
       <div className="wedding-form__group">
         <label>Khách của ai?</label>
         <div className="wedding-choice-group">
-          <button id="js-profile-groom" className="wedding-choice-btn">
-            🤵 Nhà trai</button><button id="js-profile-bride" className="wedding-choice-btn">
+          <button type="button" id="js-profile-groom" className="wedding-choice-btn">
+            🤵 Nhà trai</button><button type="button" id="js-profile-bride" className="wedding-choice-btn">
             👰 Nhà gái
           </button>
         </div>
@@ -109,8 +109,15 @@ export function WeddingWall() {
           Chọn phe nhé!
         </p>
       </div>
-      <button id="js-save-profile" className="wedding-btn--submit">
-        Xong, vào chúc thôi
+      <div className="wedding-form__group">
+        <label>Lời chúc</label>
+        <textarea id="js-profile-msg" className="wedding-form__input" rows={3} placeholder="Nhập lời chúc tới cô dâu, chú rể..." defaultValue="" />
+        <p id="js-profile-msg-error" className="wedding-form__error">
+          Nhập lời chúc nhé!
+        </p>
+      </div>
+      <button type="button" id="js-save-profile" className="wedding-btn--submit">
+        Gửi lời chúc
       </button>
     </div>
   </div>

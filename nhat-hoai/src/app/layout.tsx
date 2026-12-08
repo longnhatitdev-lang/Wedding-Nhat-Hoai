@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Geist, Geist_Mono, Playfair_Display } from "next/font/google";
+import { Be_Vietnam_Pro, Charm, Dancing_Script, Geist, Geist_Mono, Great_Vibes, Playfair_Display } from "next/font/google";
 import "./globals.css";
 
 
@@ -26,6 +26,24 @@ const playfairDisplay = Playfair_Display({
   style: ["normal", "italic"],
 });
 
+const dancingScript = Dancing_Script({
+  variable: "--font-dancing-script",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const greatVibes = Great_Vibes({
+  variable: "--font-great-vibes",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400"],
+});
+
+const charm = Charm({
+  variable: "--font-charm",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "700"],
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.BETTER_AUTH_URL || "https://test.aiempie.cloud"),
   title: "Thiệp Mời Đám Cưới - Nhật & Hoài",
@@ -49,7 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="vi"
-      className={`${geistSans.variable} ${geistMono.variable} ${beVietnamPro.variable} ${playfairDisplay.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable} ${beVietnamPro.variable} ${playfairDisplay.variable} ${dancingScript.variable} ${greatVibes.variable} ${charm.variable}`}
     >
       <body>{children}</body>
     </html>

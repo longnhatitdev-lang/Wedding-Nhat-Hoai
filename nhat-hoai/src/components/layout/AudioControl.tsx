@@ -6,6 +6,8 @@ export function AudioControl() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const manuallyPaused = useRef(false);
+  const videoPlayingRef = useRef(false);
+  const pausedByVideoRef = useRef(false);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
@@ -13,7 +15,7 @@ export function AudioControl() {
     if (!audio) return;
 
     const play = () => {
-      if (audio.paused && !manuallyPaused.current) {
+      if (audio.paused && !manuallyPaused.current && !videoPlayingRef.current) {
         void audio.play().catch(() => { /* The browser may require another interaction. */ });
       }
     };
@@ -23,9 +25,30 @@ export function AudioControl() {
     };
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-    const onVisibility = () => document.hidden ? audio.pause() : play();
-    const onFocus = () => { if (!document.hidden) play(); };
+    const onVisibility = () => (document.hidden ? audio.pause() : play());
+    const onFocus = () => {
+      if (!document.hidden) play();
+    };
     const onBlur = () => audio.pause();
+    const onVideoState = (event: Event) => {
+      const detail = (event as CustomEvent<{ playing?: boolean }>).detail;
+      const isVideoPlaying = Boolean(detail?.playing);
+      if (isVideoPlaying) {
+        videoPlayingRef.current = true;
+        if (!audio.paused) {
+          pausedByVideoRef.current = true;
+          audio.pause();
+        }
+      } else {
+        videoPlayingRef.current = false;
+        if (pausedByVideoRef.current && !manuallyPaused.current && !document.hidden) {
+          pausedByVideoRef.current = false;
+          void audio.play().catch(() => { /* The browser may require another interaction. */ });
+        } else {
+          pausedByVideoRef.current = false;
+        }
+      }
+    };
 
     document.addEventListener("pointerdown", unlock, true);
     document.addEventListener("keydown", unlock, true);
@@ -33,6 +56,7 @@ export function AudioControl() {
     window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
     window.addEventListener("pagehide", onBlur);
+    window.addEventListener("lcln-video-state", onVideoState);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
 
@@ -43,6 +67,7 @@ export function AudioControl() {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("pagehide", onBlur);
+      window.removeEventListener("lcln-video-state", onVideoState);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
     };
@@ -51,6 +76,7 @@ export function AudioControl() {
   function toggleAudio() {
     const audio = audioRef.current;
     if (!audio) return;
+    pausedByVideoRef.current = false;
     if (audio.paused) {
       manuallyPaused.current = false;
       void audio.play().catch(() => { /* Keep the control in its paused state. */ });
