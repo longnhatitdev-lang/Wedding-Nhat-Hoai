@@ -40,6 +40,11 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const lastScrollTopRef = useRef(0)
   const lastFrameTimeRef = useRef(0)
   const isApplyingScrollRef = useRef(false)
+  const maxTopRef = useRef(0)
+  const lastMeasureRef = useRef(0)
+  const pendingReturnRef = useRef(false)
+  const dwellUntilRef = useRef(0)
+  const returnAnimRef = useRef<{ from: number; start: number; duration: number } | null>(null)
 
   const touchYRef = useRef(0)
   const touchStartYRef = useRef(0)
@@ -92,6 +97,9 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const stop = useCallback(() => {
     runningRef.current = false
     pausedRef.current = false
+    returnAnimRef.current = null
+    pendingReturnRef.current = false
+    dwellUntilRef.current = 0
     setIsAutoScrolling(false)
     clearResumeTimer()
 
@@ -123,23 +131,65 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
 
         if (!pausedRef.current && !isHoldingRef.current && !isBlocked() && !document.hidden) {
           const el = getScrollEl()
-          const currentScrollTop = el.scrollTop
-          if (Math.abs(currentScrollTop - lastAppliedTopRef.current) > 4) {
-            topRef.current = currentScrollTop
+
+          // Đo kích thước tối đa mỗi 400ms để tránh ép layout ở mọi frame (nguyên nhân giật lag).
+          if (now - lastMeasureRef.current > 400) {
+            lastMeasureRef.current = now
+            maxTopRef.current = Math.max(0, el.scrollHeight - el.clientHeight)
           }
+          const maxScrollTop = maxTopRef.current
+          const anim = returnAnimRef.current
 
-          const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
-          const dir = directionRef.current
-          const stepPx = dir * (speedRef.current * 60) * dt
-          const nextTop = Math.max(0, Math.min(maxScrollTop, topRef.current + stepPx))
-
-          if (Math.abs(nextTop - topRef.current) > 0.01) {
-            topRef.current = nextTop
-            lastAppliedTopRef.current = nextTop
+          if (anim) {
+            // Về đầu trang bằng chuyển động mượt (ease-in-out).
+            const t = Math.min(1, (now - anim.start) / anim.duration)
+            const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+            const y = anim.from * (1 - eased)
+            topRef.current = y
+            lastAppliedTopRef.current = y
             isApplyingScrollRef.current = true
-            el.scrollTo({ top: nextTop, behavior: 'instant' })
-            lastScrollTopRef.current = el.scrollTop
+            el.scrollTop = y
             isApplyingScrollRef.current = false
+            if (t >= 1) {
+              returnAnimRef.current = null
+              pendingReturnRef.current = false
+              directionRef.current = 1
+              dwellUntilRef.current = now + 1200
+            }
+          } else if (now >= dwellUntilRef.current) {
+            const external = el.scrollTop
+            if (Math.abs(external - lastAppliedTopRef.current) > 4) {
+              topRef.current = external
+            }
+            const dir = directionRef.current
+            const atBottom = maxScrollTop > 0 && topRef.current >= maxScrollTop - 1
+            const atTop = topRef.current <= 0
+
+            if (dir === 1 && atBottom) {
+              // Tới cuối trang: dừng giây lát rồi tự cuộn mượt về đầu trang.
+              if (!pendingReturnRef.current) {
+                pendingReturnRef.current = true
+                dwellUntilRef.current = now + 1500
+              } else {
+                pendingReturnRef.current = false
+                returnAnimRef.current = {
+                  from: topRef.current,
+                  start: now,
+                  duration: Math.min(5000, Math.max(1800, topRef.current * 0.6)),
+                }
+              }
+            } else {
+              if (dir === -1 && atTop) directionRef.current = 1
+              const stepPx = directionRef.current * (speedRef.current * 60) * dt
+              const nextTop = Math.max(0, Math.min(maxScrollTop, topRef.current + stepPx))
+              if (Math.abs(nextTop - topRef.current) > 0.01) {
+                topRef.current = nextTop
+                lastAppliedTopRef.current = nextTop
+                isApplyingScrollRef.current = true
+                el.scrollTop = nextTop
+                isApplyingScrollRef.current = false
+              }
+            }
           }
         }
 
@@ -194,6 +244,9 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
 
     const onWheel = (e: WheelEvent) => {
       if (isBlocked() || isExcludedEventTarget(e.target)) return
+      returnAnimRef.current = null
+      pendingReturnRef.current = false
+      dwellUntilRef.current = 0
       if (Math.abs(e.deltaY) > 1) {
         directionRef.current = e.deltaY > 0 ? 1 : -1
       }
@@ -212,6 +265,9 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
       }
       const t = e.touches?.[0]
       if (!t) return
+      returnAnimRef.current = null
+      pendingReturnRef.current = false
+      dwellUntilRef.current = 0
       isHoldingRef.current = true
       touchTrackedRef.current = true
       hasVerticalSwipeRef.current = false
@@ -305,6 +361,13 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
       if (isApplyingScrollRef.current) return
       const currentEl = getScrollEl()
       const curTop = currentEl.scrollTop
+      // Bỏ qua sự kiện scroll do chính auto-scroll tạo ra (tránh làm tròn mất phần lẻ => giật).
+      if (runningRef.current && !pausedRef.current && !isHoldingRef.current && Math.abs(curTop - lastAppliedTopRef.current) < 2) {
+        lastScrollTopRef.current = curTop
+        return
+      }
+      returnAnimRef.current = null
+      pendingReturnRef.current = false
       if (curTop > lastScrollTopRef.current + 1) directionRef.current = 1
       else if (curTop < lastScrollTopRef.current - 1) directionRef.current = -1
       lastScrollTopRef.current = curTop

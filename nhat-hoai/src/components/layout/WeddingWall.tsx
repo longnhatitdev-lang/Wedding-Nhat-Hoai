@@ -207,11 +207,11 @@ export function WeddingWall() {
       <i className="fa-regular fa-copy" data-icon />
       <span className="tooltip">Sao chép link</span>
     </button>
-    <a href="https://www.facebook.com/sharer/sharer.php" target="_blank" className="sub-item facebook" data-widget-item="facebook" data-link={1} title="Facebook">
+    <a href="https://www.facebook.com/sharer/sharer.php" target="_blank" rel="noopener" className="sub-item facebook" data-widget-item="facebook" data-link={1} title="Facebook">
       <i className="fa-brands fa-facebook-f" data-icon />
       <span className="tooltip">Share Facebook</span>
     </a>
-    <a href="fb-messenger://share" className="sub-item messenger" data-widget-item="messenger" data-link={1} title="Messenger">
+    <a href="https://www.messenger.com/" target="_blank" rel="noopener" className="sub-item messenger" data-widget-item="messenger" data-link={1} title="Messenger">
       <i className="fa-brands fa-facebook-messenger" data-icon />
       <span className="tooltip">Share Messenger</span>
     </a>

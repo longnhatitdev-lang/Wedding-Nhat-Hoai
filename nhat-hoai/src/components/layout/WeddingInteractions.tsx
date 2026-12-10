@@ -17,7 +17,7 @@ import { useAutoScroll } from "./useAutoScroll";
 
 /** Mounts the wedding animations and DOM interactions after the invitation has rendered. */
 export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean }) {
-  const autoScroll = useAutoScroll({ speed: 1.8 });
+  const autoScroll = useAutoScroll({ speed: 1.8, enabled: !isPreview });
   const autoScrollRef = useRef(autoScroll);
   useEffect(() => {
     autoScrollRef.current = autoScroll;
@@ -1010,6 +1010,47 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       }
     });
     
+    // Share Facebook / Messenger: mở app trên điện thoại, mở web trên máy tính
+    const shareUrl = () => copyBtn.dataset.copyUrl || window.location.href;
+    const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const isAndroidDevice = /Android/i.test(navigator.userAgent);
+    const openWithFallback = (appUrl, webUrl) => {
+      let left = false;
+      const onHide = () => { if (document.hidden) left = true; };
+      document.addEventListener("visibilitychange", onHide);
+      window.location.href = appUrl;
+      setTimeout(() => {
+        document.removeEventListener("visibilitychange", onHide);
+        if (!left && !document.hidden) window.open(webUrl, "_blank", "noopener");
+      }, 1500);
+    };
+    document.querySelector(".sub-item.facebook")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const url = encodeURIComponent(shareUrl());
+      const web = "https://www.facebook.com/sharer/sharer.php?u=" + url;
+      if (isMobileDevice) {
+        openWithFallback("fb://facewebmodal/f?href=" + encodeURIComponent(web), web);
+      } else {
+        window.open(web, "_blank", "noopener,width=640,height=560");
+      }
+    });
+    document.querySelector(".sub-item.messenger")?.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const link = shareUrl();
+      const url = encodeURIComponent(link);
+      if (isMobileDevice) {
+        const app = isAndroidDevice
+          ? "intent://share/?link=" + url + "#Intent;scheme=fb-messenger;package=com.facebook.orca;end"
+          : "fb-messenger://share/?link=" + url;
+        openWithFallback(app, "https://m.me/?text=" + url);
+      } else {
+        try { await navigator.clipboard.writeText(link); } catch (err) {}
+        window.open("https://www.messenger.com/", "_blank", "noopener");
+      }
+    });
+
     // Copy link
     copyBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
@@ -1506,8 +1547,10 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         vImg.src = lclnData[i].img; vImg.alt = lclnData[i].title;
         $('lcln-ls-v-prev').disabled = i===0; $('lcln-ls-v-next').disabled = i===N-1;
       }
+      var viewerHome = null, viewerNext = null;
       function openViewer(i){
         vIdx = i; fillViewer(i);
+        if(viewer.parentNode!==document.body){ viewerHome = viewer.parentNode; viewerNext = viewer.nextSibling; document.body.appendChild(viewer); }
         viewer.classList.add('lcln-ls-open'); viewer.setAttribute('aria-hidden','false');
         sec.classList.add('lcln-ls-hold');
         document.documentElement.style.overflow = 'hidden';
@@ -1516,6 +1559,11 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         viewer.classList.remove('lcln-ls-open'); viewer.setAttribute('aria-hidden','true');
         sec.classList.remove('lcln-ls-hold');
         document.documentElement.style.overflow = '';
+        setTimeout(function(){
+          if(!viewer.classList.contains('lcln-ls-open') && viewerHome && viewer.parentNode===document.body){
+            viewerHome.insertBefore(viewer, viewerNext && viewerNext.parentNode===viewerHome ? viewerNext : null);
+          }
+        },450);
         if(vIdx!==cur){ lock=false; go(vIdx); }                /* đồng bộ slider với ảnh vừa xem */
       }
       function vStep(d){

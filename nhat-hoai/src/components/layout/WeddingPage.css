@@ -24,7 +24,7 @@
 
 html,
 body {
-  font-family: var(--font-playfair-display), serif !important;
+  font-family: var(--font-charm), var(--font-dancing-script), cursive !important;
   overflow-x: clip;
   max-width: 100%;
   background-color: #a90404;
@@ -3276,3 +3276,52 @@ html { scroll-behavior: auto !important; }
   .wedding-comment-bar:has(.wedding-input--comment:not(:placeholder-shown)) { width: calc(100% - 20px); }
 }
 .wedding-comment-bar { transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.3s, box-shadow 0.3s, background 0.3s; }
+
+
+/* ===== 2 phông thư pháp: tiêu đề (Dancing Script) + nội dung (Charm) ===== */
+:root {
+  --font-title-calli: var(--font-dancing-script), var(--font-great-vibes), cursive;
+  --font-text-calli: var(--font-charm), var(--font-dancing-script), cursive;
+}
+.lcln-ls-section, .lcln-ls-viewer {
+  --lcln-ls-serif: var(--font-text-calli);
+  --lcln-ls-sans: var(--font-text-calli);
+}
+body, button, input, textarea, select,
+.lcln-ls-v-count, .lcln-ls-thanks strong, .lcln-celebration__box p,
+.lcln-sidenav a, #lcln-in-weddingIntro, .lcln-in-side-btn, .preview-toolbar {
+  font-family: var(--font-text-calli);
+}
+h1, h2, h3,
+.title-big, .title-big span, .lcln-title, .lcln-ls-title, .lcln-ls-card-title,
+.lcln-ls-v-title, .countdown-title, .lcln-in-couple-names {
+  font-family: var(--font-title-calli) !important;
+}
+
+/* ===== Nút XEM ALBUM đồng bộ nút XÁC NHẬN THAM DỰ ===== */
+.lcln-album-link {
+  display: inline-block;
+  text-align: center;
+  z-index: 10;
+  background: #c81e1e;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 50%);
+  color: #fce8c3;
+  border: none;
+  padding: 16px 40px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all ease-in-out 0.5s;
+}
+.lcln-album-link:hover { transform: translateY(7px); }
+
+/* ===== Chế độ xem ảnh Chuyện tình yêu: lớp phủ đen mờ, nằm trên cùng ===== */
+.lcln-ls-viewer {
+  z-index: 2147483000;
+  background: rgba(0, 0, 0, 0.82);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}

@@ -50,7 +50,7 @@ export function PhotoGallery() {
     <div className="lightbox-counter js-lightbox-counter">1 / 1</div>
   </div>
   <div className="lcln-album-link-wrap" style={{textAlign: 'center', margin: '28px auto 8px', padding: '0 16px'}}>
-    <a href="/album" className="lcln-album-link" style={{display: 'inline-flex', alignItems: 'center', gap: 10, padding: '13px 24px', border: '1px solid #c9a66b', borderRadius: 3, color: '#c9a66b', textDecoration: 'none', fontSize: 12, letterSpacing: '.08em', background: 'rgba(40,8,14,.35)'}}>✧ XEM ALBUM <span aria-hidden="true">→</span></a>
+    <a href="/album" className="lcln-album-link">XEM ALBUM ẢNH</a>
   </div>
 </section>
 
