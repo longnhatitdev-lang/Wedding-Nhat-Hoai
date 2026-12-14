@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { weddingAlbumFiles, weddingSettings } from "@/lib/db/schema/wedding";
 import { v2 as cloudinary } from "cloudinary";
+import { isR2Configured, putR2Object } from "@/lib/r2";
 import { requireAdmin } from "@/lib/admin/session";
 import { getAlbum, getSideSettings, type AlbumImage, type Side, type SideSettings } from "@/lib/admin/settings";
 import { editableTextSelectors, type WeddingTexts, type WeddingTextStyles } from "@/components/layout/editable-text";
@@ -94,6 +95,14 @@ export async function uploadAlbumImage(file: File): Promise<{ url: string; error
   const webp = bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
   const mimeType = jpeg ? "image/jpeg" : png ? "image/png" : webp ? "image/webp" : "";
   if (!mimeType) throw new Error("Chỉ hỗ trợ ảnh JPEG, PNG và WebP.");
+  if (isR2Configured()) {
+    try {
+      const ext = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "webp";
+      return { url: await putR2Object(`album/${crypto.randomUUID()}.${ext}`, bytes, mimeType) };
+    } catch {
+      return { error: "Không thể tải ảnh lên Cloudflare R2. Kiểm tra khóa truy cập và tên bucket." };
+    }
+  }
   if (!process.env.CLOUDINARY_URL) {
     const id = crypto.randomUUID();
     await db.insert(weddingAlbumFiles).values({ id, mimeType, data: bytes.toString("base64") });
@@ -123,6 +132,13 @@ export async function uploadAudioFile(file: File): Promise<{ url: string; error?
   const isMpegFrame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
   if (!isId3 && !isMpegFrame && !file.type.includes("mpeg") && !file.name.toLowerCase().endsWith(".mp3")) {
     return { error: "Chỉ hỗ trợ tệp âm thanh MP3." };
+  }
+  if (isR2Configured()) {
+    try {
+      return { url: await putR2Object(`audio/${crypto.randomUUID()}.mp3`, bytes, "audio/mpeg") };
+    } catch {
+      return { error: "Không thể tải tệp lên Cloudflare R2. Kiểm tra khóa truy cập và tên bucket." };
+    }
   }
   const id = crypto.randomUUID();
   await db.insert(weddingAlbumFiles).values({ id, mimeType: "audio/mpeg", data: bytes.toString("base64") });
