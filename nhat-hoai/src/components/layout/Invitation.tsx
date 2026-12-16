@@ -50,7 +50,7 @@ export function Invitation() {
         <img decoding="async" loading="lazy" src="/asset/icon/double-happiness.webp" alt="" />
       </div>
       <div className="content_item">
-        <img decoding="async" loading="lazy" src="/asset/img/mau13.webp" alt="avt dâu" className="avt" />
+        <img decoding="async" loading="lazy" src="/asset/img/nhathoai.jpg" alt="avt dâu" className="avt" />
         <div className="item-text">Út Nữ</div>
         <h3>Nguyễn Thị Hoài</h3>
       </div>

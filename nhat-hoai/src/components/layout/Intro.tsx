@@ -349,7 +349,7 @@ export function Intro() {
               <div className="lcln-in-invitation" id="lcln-in-invitation" ref={invitationRef}>
                 <div className="lcln-in-envelope-back" />
                 <div className="lcln-in-inside-card" id="lcln-in-insideCard" ref={insideCardRef}>
-                  <img className="lcln-in-avatar" id="lcln-in-avatarImg" ref={avatarImgRef} src="/asset/img/mau13.webp" alt="" decoding="async" />
+                  <img className="lcln-in-avatar" id="lcln-in-avatarImg" ref={avatarImgRef} src="/asset/img/nhathoai.jpg" alt="" decoding="async" />
                   <div className="lcln-in-card-message">
                     Rất vinh hạnh được đón chào quý khách
                     <br />

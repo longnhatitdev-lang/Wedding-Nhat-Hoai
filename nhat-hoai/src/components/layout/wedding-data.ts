@@ -25,7 +25,7 @@ export const story = [
   {
     "title": "Minimalist",
     "text": "Tối giản mà ấm áp, ánh sáng buổi sớm dịu dàng.",
-    "img": "/asset/img/mau13.webp"
+    "img": "/asset/img/nhathoai.jpg"
   },
   {
     "title": "Lời cầu hôn",
@@ -40,6 +40,6 @@ export const story = [
   {
     "title": "Về chung một nhà",
     "text": "Và hạnh phúc bắt đầu từ đây.",
-    "img": "/asset/img/mau13.webp"
+    "img": "/asset/img/nhathoai.jpg"
   }
 ];

@@ -11,7 +11,7 @@ export function Families() {
       <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/mau2.webp" alt="Ảnh Gallery 2" />
     </div>
     <div className="gallery-grid__item">
-      <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/mau13.webp" alt="Ảnh Gallery 3" />
+      <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/nhathoai.jpg" alt="Ảnh Gallery 3" />
     </div>
   </div>
   <p className="text_message">

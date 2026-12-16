@@ -26,7 +26,7 @@ export type SideSettings = {
   widget?: WidgetSettings;
 };
 export type AlbumImage = { url: string; caption: string; width?: number; height?: number };
-export const defaultAlbum: AlbumImage[] = ["/asset/img/aaa.PNG", "/asset/img/mau1.webp", "/asset/img/mau13.webp", "/asset/img/mau2.webp"].map((url) => ({ url, caption: "" }));
+export const defaultAlbum: AlbumImage[] = ["/asset/img/aaa.PNG", "/asset/img/mau1.webp", "/asset/img/nhathoai.jpg", "/asset/img/mau2.webp"].map((url) => ({ url, caption: "" }));
 
 export async function readSetting<T>(key: string, fallback: T): Promise<T> {
   const [row] = await db.select().from(weddingSettings).where(eq(weddingSettings.key, key)).limit(1);

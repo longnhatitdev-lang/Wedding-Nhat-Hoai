@@ -68,19 +68,19 @@ const FONT_OPTIONS = [
 
 const DEFAULT_SLIDES: SliderImageItem[] = [
   { src: "/asset/img/mau1.webp", alt: "Slider 1" },
-  { src: "/asset/img/mau13.webp", alt: "Slider 2" },
+  { src: "/asset/img/nhathoai.jpg", alt: "Slider 2" },
   { src: "/asset/img/mau2.webp", alt: "Slider 3" },
-  { src: "/asset/img/mau13.webp", alt: "Slider 4" },
+  { src: "/asset/img/nhathoai.jpg", alt: "Slider 4" },
   { src: "/asset/img/mau1.webp", alt: "Slider 5" },
   { src: "/asset/img/mau2.webp", alt: "Slider 6" },
-  { src: "/asset/img/mau13.webp", alt: "Slider 7" },
+  { src: "/asset/img/nhathoai.jpg", alt: "Slider 7" },
 ];
 
 const SITE_ASSETS = [
   "/asset/img/aaa.PNG",
   "/asset/img/mau1.webp",
   "/asset/img/mau2.webp",
-  "/asset/img/mau13.webp",
+  "/asset/img/nhathoai.jpg",
   "/asset/img_backgroud/IMG_3758.WEBP",
   "/asset/icon/double-happiness.webp",
   "/asset/icon/audio.png",

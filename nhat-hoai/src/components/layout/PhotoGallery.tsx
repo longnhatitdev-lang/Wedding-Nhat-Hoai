@@ -12,13 +12,13 @@ export function PhotoGallery() {
         <img decoding="async" loading="lazy" src="/asset/img/mau1.webp" alt="Slider 1" />
       </div>
       <div className="slide left left-1" data-index={1}>
-        <img decoding="async" loading="lazy" src="/asset/img/mau13.webp" alt="Slider 2" />
+        <img decoding="async" loading="lazy" src="/asset/img/nhathoai.jpg" alt="Slider 2" />
       </div>
       <div className="slide active" data-index={2}>
         <img decoding="async" loading="lazy" src="/asset/img/mau2.webp" alt="Slider 3" />
       </div>
       <div className="slide right right-1" data-index={3}>
-        <img decoding="async" loading="lazy" src="/asset/img/mau13.webp" alt="Slider 4" />
+        <img decoding="async" loading="lazy" src="/asset/img/nhathoai.jpg" alt="Slider 4" />
       </div>
       <div className="slide right right-2" data-index={4}>
         <img decoding="async" loading="lazy" src="/asset/img/mau1.webp" alt="Slider 5" />
@@ -27,7 +27,7 @@ export function PhotoGallery() {
         <img decoding="async" loading="lazy" src="/asset/img/mau2.webp" alt="Slider 6" />
       </div>
       <div className="slide left left-3" data-index={6}>
-        <img decoding="async" loading="lazy" src="/asset/img/mau13.webp" alt="Slider 7" />
+        <img decoding="async" loading="lazy" src="/asset/img/nhathoai.jpg" alt="Slider 7" />
       </div>
     </div>
     <button id="next" className="nav-btn next-btn" aria-label="Next">

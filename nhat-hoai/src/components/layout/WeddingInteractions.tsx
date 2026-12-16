@@ -1216,12 +1216,12 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         ? savedSlides
         : [
             { src: "/asset/img/mau1.webp", alt: "Slider 1" },
-            { src: "/asset/img/mau13.webp", alt: "Slider 2" },
+            { src: "/asset/img/nhathoai.jpg", alt: "Slider 2" },
             { src: "/asset/img/mau2.webp", alt: "Slider 3" },
-            { src: "/asset/img/mau13.webp", alt: "Slider 4" },
+            { src: "/asset/img/nhathoai.jpg", alt: "Slider 4" },
             { src: "/asset/img/mau1.webp", alt: "Slider 5" },
             { src: "/asset/img/mau2.webp", alt: "Slider 6" },
-            { src: "/asset/img/mau13.webp", alt: "Slider 7" },
+            { src: "/asset/img/nhathoai.jpg", alt: "Slider 7" },
           ];
     
       let currentIndex = Math.max(0, Math.min(3, slidesData.length - 1));
