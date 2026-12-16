@@ -4,16 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 type UseAutoScrollOptions = {
   speed?: number
-  resumeDelayMs?: number
   enabled?: boolean
   scrollContainer?: React.RefObject<HTMLElement | null>
-}
-
-const EXCLUDED_TARGET_SELECTOR =
-  '.wedding-modal, #qrModal, .lightbox-modal, .lcln-ls-viewer, #lcln-celebration, #js-wall-list, .content_map.is-interactive, #lcln-venue-video.is-interactive'
-
-function isExcludedEventTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && Boolean(target.closest(EXCLUDED_TARGET_SELECTOR))
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -23,7 +15,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function useAutoScroll(options: UseAutoScrollOptions = {}) {
-  const { speed = 1.6, resumeDelayMs = 750, enabled = true, scrollContainer } = options
+  const { speed = 1.6, enabled = true, scrollContainer } = options
 
   const rafRef = useRef<number | null>(null)
   const resumeTimerRef = useRef<number | null>(null)
@@ -33,7 +25,6 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const directionRef = useRef<1 | -1>(1)
   const speedRef = useRef(speed)
   const enabledRef = useRef(enabled)
-  const resumeDelayRef = useRef(resumeDelayMs)
 
   const topRef = useRef(0)
   const lastAppliedTopRef = useRef(0)
@@ -46,12 +37,6 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const dwellUntilRef = useRef(0)
   const returnAnimRef = useRef<{ from: number; start: number; duration: number } | null>(null)
 
-  const touchYRef = useRef(0)
-  const touchStartYRef = useRef(0)
-  const touchStartXRef = useRef(0)
-  const touchTrackedRef = useRef(false)
-  const hasVerticalSwipeRef = useRef(false)
-
   const blockedKeysRef = useRef<Set<string>>(new Set())
   const containerRef = useRef(scrollContainer)
   useEffect(() => {
@@ -59,6 +44,7 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   }, [scrollContainer])
 
   const [isAutoScrolling, setIsAutoScrolling] = useState(false)
+  const [isPausedByUser, setIsPausedByUser] = useState(false)
 
   useEffect(() => {
     speedRef.current = speed
@@ -67,10 +53,6 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   useEffect(() => {
     enabledRef.current = enabled
   }, [enabled])
-
-  useEffect(() => {
-    resumeDelayRef.current = resumeDelayMs
-  }, [resumeDelayMs])
 
   const getScrollEl = useCallback((): HTMLElement => {
     return (
@@ -95,6 +77,7 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   }, [])
 
   const stop = useCallback(() => {
+    if (runningRef.current) setIsPausedByUser(true)
     runningRef.current = false
     pausedRef.current = false
     returnAnimRef.current = null
@@ -204,27 +187,10 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const start = useCallback(() => {
     directionRef.current = 1
     clearResumeTimer()
+    if (isBlocked()) return
+    setIsPausedByUser(false)
     ensureLoopRunning(false)
-  }, [clearResumeTimer, ensureLoopRunning])
-
-  const scheduleResume = useCallback(
-    (delayMs?: number) => {
-      clearResumeTimer()
-      if (isHoldingRef.current || isBlocked()) return
-      const wait = delayMs ?? resumeDelayRef.current
-      resumeTimerRef.current = window.setTimeout(() => {
-        resumeTimerRef.current = null
-        if (!runningRef.current || isHoldingRef.current || isBlocked()) return
-        const el = getScrollEl()
-        topRef.current = el.scrollTop
-        lastAppliedTopRef.current = el.scrollTop
-        lastScrollTopRef.current = el.scrollTop
-        lastFrameTimeRef.current = performance.now()
-        pausedRef.current = false
-      }, wait)
-    },
-    [clearResumeTimer, getScrollEl, isBlocked]
-  )
+  }, [clearResumeTimer, ensureLoopRunning, isBlocked])
 
   const setBlocked = useCallback(
     (key: string, blocked: boolean) => {
@@ -240,172 +206,28 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
 
   useEffect(() => {
     if (!enabled) return
-    const el = getScrollEl()
 
-    const onWheel = (e: WheelEvent) => {
-      if (isBlocked() || isExcludedEventTarget(e.target)) return
-      returnAnimRef.current = null
-      pendingReturnRef.current = false
-      dwellUntilRef.current = 0
-      if (Math.abs(e.deltaY) > 1) {
-        directionRef.current = e.deltaY > 0 ? 1 : -1
-      }
-      if (!runningRef.current) {
-        ensureLoopRunning(true)
-      } else {
-        pausedRef.current = true
-      }
-      scheduleResume()
+    const pauseForInteraction = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest('.lcln-scroll-resume')) return
+      if (!runningRef.current) return
+      stop()
     }
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (isBlocked() || isExcludedEventTarget(e.target)) {
-        touchTrackedRef.current = false
-        return
-      }
-      const t = e.touches?.[0]
-      if (!t) return
-      returnAnimRef.current = null
-      pendingReturnRef.current = false
-      dwellUntilRef.current = 0
-      isHoldingRef.current = true
-      touchTrackedRef.current = true
-      hasVerticalSwipeRef.current = false
-      touchYRef.current = t.clientY
-      touchStartYRef.current = t.clientY
-      touchStartXRef.current = t.clientX
-      clearResumeTimer()
-      if (runningRef.current) {
-        pausedRef.current = true
+    const pauseForKeyboard = (event: KeyboardEvent) => {
+      if (isEditableElement(event.target)) return
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) {
+        pauseForInteraction(event)
       }
     }
 
-    const onTouchMove = (e: TouchEvent) => {
-      if (!touchTrackedRef.current || isBlocked()) return
-      const t = e.touches?.[0]
-      if (!t) return
-      isHoldingRef.current = true
-      clearResumeTimer()
-      if (runningRef.current) {
-        pausedRef.current = true
-      }
-
-      const y = t.clientY
-      const x = t.clientX
-      if (Math.abs(y - touchYRef.current) > 4) {
-        directionRef.current = y < touchYRef.current ? 1 : -1
-        touchYRef.current = y
-      }
-      const totalDy = Math.abs(y - touchStartYRef.current)
-      const totalDx = Math.abs(x - touchStartXRef.current)
-      if (totalDy > 8 && totalDy >= totalDx) {
-        hasVerticalSwipeRef.current = true
-      }
-    }
-
-    const onTouchEndOrCancel = (e: TouchEvent) => {
-      if (e.touches.length > 0) return
-      isHoldingRef.current = false
-      const hadSwipe = touchTrackedRef.current && hasVerticalSwipeRef.current
-      touchTrackedRef.current = false
-      hasVerticalSwipeRef.current = false
-
-      if (isBlocked()) return
-      if (!runningRef.current && hadSwipe) {
-        ensureLoopRunning(true)
-        scheduleResume()
-      } else if (runningRef.current) {
-        scheduleResume()
-      }
-    }
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return
-      if (isBlocked() || isExcludedEventTarget(e.target)) return
-      isHoldingRef.current = true
-      clearResumeTimer()
-      if (runningRef.current) {
-        pausedRef.current = true
-      }
-    }
-
-    const onPointerUpOrCancel = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return
-      if (!isHoldingRef.current) return
-      isHoldingRef.current = false
-      if (runningRef.current && !isBlocked()) {
-        scheduleResume()
-      }
-    }
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isBlocked() || isEditableElement(e.target)) return
-      let handled = false
-      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
-        directionRef.current = 1
-        handled = true
-      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-        directionRef.current = -1
-        handled = true
-      }
-      if (!handled) return
-      if (!runningRef.current) {
-        ensureLoopRunning(true)
-      } else {
-        pausedRef.current = true
-      }
-      scheduleResume()
-    }
-
-    const onScroll = () => {
-      if (isApplyingScrollRef.current) return
-      const currentEl = getScrollEl()
-      const curTop = currentEl.scrollTop
-      // Bỏ qua sự kiện scroll do chính auto-scroll tạo ra (tránh làm tròn mất phần lẻ => giật).
-      if (runningRef.current && !pausedRef.current && !isHoldingRef.current && Math.abs(curTop - lastAppliedTopRef.current) < 2) {
-        lastScrollTopRef.current = curTop
-        return
-      }
-      returnAnimRef.current = null
-      pendingReturnRef.current = false
-      if (curTop > lastScrollTopRef.current + 1) directionRef.current = 1
-      else if (curTop < lastScrollTopRef.current - 1) directionRef.current = -1
-      lastScrollTopRef.current = curTop
-      topRef.current = curTop
-      lastAppliedTopRef.current = curTop
-
-      if (runningRef.current && pausedRef.current && !isHoldingRef.current && !isBlocked()) {
-        scheduleResume(Math.min(resumeDelayRef.current, 450))
-      }
-    }
-
-    window.addEventListener('wheel', onWheel, { passive: true })
-    window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: true })
-    window.addEventListener('touchend', onTouchEndOrCancel, { passive: true })
-    window.addEventListener('touchcancel', onTouchEndOrCancel, { passive: true })
-    window.addEventListener('pointerdown', onPointerDown, { passive: true })
-    window.addEventListener('pointerup', onPointerUpOrCancel, { passive: true })
-    window.addEventListener('pointercancel', onPointerUpOrCancel, { passive: true })
-    window.addEventListener('keydown', onKeyDown, { passive: true })
-    el.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('scroll', onScroll, { passive: true })
-
+    window.addEventListener('pointerdown', pauseForInteraction, { passive: true })
+    window.addEventListener('wheel', pauseForInteraction, { passive: true })
+    window.addEventListener('keydown', pauseForKeyboard)
     return () => {
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('touchstart', onTouchStart)
-      window.removeEventListener('touchmove', onTouchMove)
-      window.removeEventListener('touchend', onTouchEndOrCancel)
-      window.removeEventListener('touchcancel', onTouchEndOrCancel)
-      window.removeEventListener('pointerdown', onPointerDown)
-      window.removeEventListener('pointerup', onPointerUpOrCancel)
-      window.removeEventListener('pointercancel', onPointerUpOrCancel)
-      window.removeEventListener('keydown', onKeyDown)
-      el.removeEventListener('scroll', onScroll)
-      window.removeEventListener('scroll', onScroll)
-      clearResumeTimer()
+      window.removeEventListener('pointerdown', pauseForInteraction)
+      window.removeEventListener('wheel', pauseForInteraction)
+      window.removeEventListener('keydown', pauseForKeyboard)
     }
-  }, [enabled, getScrollEl, isBlocked, ensureLoopRunning, scheduleResume, clearResumeTimer])
+  }, [enabled, stop])
 
   useEffect(() => {
     return () => stop()
@@ -413,6 +235,7 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
 
   return {
     isAutoScrolling,
+    isPausedByUser,
     start,
     stop,
     setBlocked,

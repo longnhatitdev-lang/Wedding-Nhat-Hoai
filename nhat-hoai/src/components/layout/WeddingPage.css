@@ -3325,3 +3325,21 @@ h1, h2, h3,
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
+
+/* Điều khiển tiếp tục cuộn sau khi khách tương tác với thiệp. */
+.lcln-scroll-resume {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 10000;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid #d9b779;
+  border-radius: 24px;
+  background: #4d101c;
+  color: #fff4d6;
+  box-shadow: 0 4px 16px #0005;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+.lcln-scroll-resume:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

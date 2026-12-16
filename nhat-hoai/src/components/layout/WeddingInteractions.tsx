@@ -1755,5 +1755,9 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       window.lclnAutoScroll.start();
     }
   }, []);
-  return null;
+  return !isPreview && autoScroll.isPausedByUser ? (
+    <button type="button" className="lcln-scroll-resume" onClick={autoScroll.start} aria-label="Tiếp tục tự động cuộn trang">
+      <span aria-hidden="true">▶</span> Tiếp tục cuộn
+    </button>
+  ) : null;
 }
