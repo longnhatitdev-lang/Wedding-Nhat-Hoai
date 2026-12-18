@@ -84,7 +84,7 @@ export function WeddingWall() {
   </div>
   <div id="js-toast" className="wedding-toast" />
   <div className="wedding-comment-bar">
-    <input id="js-comment-input" className="wedding-input--comment" placeholder="Nhập lời chúc..." style={{opacity: 1}} />
+    <input id="js-comment-input" className="wedding-input--comment" placeholder="Nhập lời chúc..." maxLength={250} style={{opacity: 1}} />
     <button id="js-send-live" className="wedding-btn--send">➤</button>
   </div>
   <div id="js-modal-profile" className="wedding-modal is-hidden">
@@ -111,7 +111,7 @@ export function WeddingWall() {
       </div>
       <div className="wedding-form__group">
         <label>Lời chúc</label>
-        <textarea id="js-profile-msg" className="wedding-form__input" rows={3} placeholder="Nhập lời chúc tới cô dâu, chú rể..." defaultValue="" />
+        <textarea id="js-profile-msg" className="wedding-form__input" rows={3} maxLength={250} placeholder="Nhập lời chúc tới cô dâu, chú rể..." defaultValue="" />
         <p id="js-profile-msg-error" className="wedding-form__error">
           Nhập lời chúc nhé!
         </p>
@@ -164,7 +164,7 @@ export function WeddingWall() {
             <button type="button" id="js-qty-plus">+</button></label>
         </div>
         <div className="wedding-form__group">
-          <label>Lời nhắn</label><textarea placeholder="Nhập lời chúc tới cô dâu, chú rể (sẽ được hiển thị ở danh sách lời chúc)" id="js-rsvp-msg" className="wedding-form__input" rows={3} defaultValue={""} />
+          <label>Lời nhắn</label><textarea placeholder="Nhập lời chúc tới cô dâu, chú rể (sẽ được hiển thị ở danh sách lời chúc)" id="js-rsvp-msg" className="wedding-form__input" rows={3} maxLength={250} defaultValue={""} />
         </div>
         <button id="js-submit-rsvp" className="wedding-btn--submit">
           Gửi xác nhận

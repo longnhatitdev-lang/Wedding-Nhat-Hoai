@@ -12,15 +12,23 @@ export async function getWishes() {
 
 export async function addWish(input: WishInput) {
   const name = typeof input?.name === "string" ? input.name.trim().slice(0, 80) : "";
-  const message = typeof input?.message === "string" ? input.message.trim().slice(0, 250) : "";
-  if (!/^[\p{L}\p{M}0-9 .'-]{1,80}$/u.test(name) || !message || !["nha-trai", "nha-gai"].includes(input.side) || !["live", "yes", "no"].includes(input.status)) throw new Error("Vui lòng nhập tên, chọn phía và nội dung hợp lệ.");
+  const message = typeof input?.message === "string" ? input.message.trim() : "";
+  if (!/^[\p{L}\p{M}0-9 .'-]{1,80}$/u.test(name) || !message || message.length > 250 || !["nha-trai", "nha-gai"].includes(input.side) || !["live", "yes", "no"].includes(input.status)) {
+    throw new Error(message.length > 250 ? "Lời nhắn không được vượt quá 250 ký tự." : "Vui lòng nhập tên, chọn phía và nội dung hợp lệ.");
+  }
   const guests = input.status === "yes" ? Math.min(20, Math.max(1, Math.floor(Number(input.guests) || 1))) : 0;
   const normalize = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const saved = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${name.toLowerCase()}))`);
-    const prior = await tx.select().from(weddingWishes).where(sql`lower(${weddingWishes.name}) = lower(${name})`);
-    if (prior.length >= 3) throw new Error("Tên này đã gửi đủ 3 lần.");
-    if (prior.some((row) => normalize(row.message) === normalize(message))) throw new Error("Bạn đã gửi nội dung này rồi.");
+    const prior = await tx.select({ status: weddingWishes.status, message: weddingWishes.message }).from(weddingWishes).where(sql`lower(${weddingWishes.name}) = lower(${name})`);
+    if (input.status === "live") {
+      if (prior.some((row) => row.status === "live")) {
+        throw new Error("Tên này đã gửi lời chúc rồi. Vui lòng nhập tên người chúc mới.");
+      }
+    } else {
+      if (prior.length >= 3) throw new Error("Tên này đã gửi đủ 3 lần.");
+      if (prior.some((row) => normalize(row.message) === normalize(message))) throw new Error("Bạn đã gửi nội dung này rồi.");
+    }
     const [row] = await tx.insert(weddingWishes).values({ name, side: input.side, status: input.status, guests, message }).returning();
     return row;
   });

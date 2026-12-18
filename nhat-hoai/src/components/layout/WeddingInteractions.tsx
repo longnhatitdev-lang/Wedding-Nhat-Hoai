@@ -400,7 +400,8 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
     // Intro được xử lý trực tiếp trong Intro.tsx (onClick trên JSX).
     
     onWeddingReady( () => {
-      const WEDDING_LIMIT = 3; // mỗi tên tối đa 3 tin nhắn
+      const WEDDING_LIMIT = 3;
+      const LIVE_WISH_LIMIT = 1;
       let wallCache = [];
       async function lclnWallRequest(method = "GET", record) {
         return method === "POST" ? window.weddingActions.addWish(record) : window.weddingActions.getWishes();
@@ -413,6 +414,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         modalRsvp: document.getElementById("js-modal-rsvp"),
         toast: document.getElementById("js-toast"),
       };
+      let tempSide = null;
     
       const esc = (s) =>
         String(s).replace(
@@ -506,28 +508,32 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         return wallCache.filter((m) => String(m.name || "").toLowerCase().trim() === key).length;
       }
     
-      // Chuẩn hoá để so sánh nội dung: bỏ hoa/thường, dấu tiếng Việt, dấu câu, khoảng trắng thừa
-      const norm = (s) =>
-        String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
+      const normalizeMessage = (value) =>
+        String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
           .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-      async function mine(name) {
+      async function validate(name, text, status = "live") {
         const key = name.toLowerCase().trim();
-        return wallCache.filter((m) => String(m.name || "").toLowerCase().trim() === key).map((m) => m.message || "");
-      }
-      async function validate(name, text) {
-        const list = await mine(name);
-        if (list.length >= WEDDING_LIMIT) {
-          toast(`${name} đã gửi đủ ${WEDDING_LIMIT} lần rồi ạ!`);
+        const matchingRows = wallCache.filter((m) => String(m.name || "").toLowerCase().trim() === key);
+        const limit = status === "live" ? LIVE_WISH_LIMIT : WEDDING_LIMIT;
+        const currentCount = status === "live"
+          ? matchingRows.filter((m) => m.status === "live").length
+          : await count(name);
+        if (currentCount >= limit) {
+          if (status === "live") {
+            toast(`${name} đã gửi lời chúc rồi ạ. Vui lòng nhập tên người chúc mới.`);
+            resetWishProfile();
+          } else {
+            toast(`${name} đã gửi đủ ${WEDDING_LIMIT} lần rồi ạ!`);
+          }
           return false;
         }
-        if (list.some((m) => norm(m) === norm(text))) {
+        if (status !== "live" && matchingRows.some((m) => normalizeMessage(m.message) === normalizeMessage(text))) {
           toast("Nội dung này bạn đã gửi rồi, hãy viết nội dung khác nhé!");
           return false;
         }
-        return true;
+        return Boolean(String(text || "").trim());
       }
     
-      let tempSide = null;
       function checkLock() {
         const p = getP();
         if (!p) {
@@ -540,6 +546,16 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         DOM.commentInput.style.opacity = "1";
         DOM.commentInput.placeholder = "Nhập lời chúc...";
         return true;
+      }
+      function resetWishProfile() {
+        saveP(null);
+        document.getElementById("js-profile-name").value = "";
+        document.getElementById("js-profile-msg").value = "";
+        tempSide = null;
+        document.getElementById("js-profile-groom").classList.remove("is-active");
+        document.getElementById("js-profile-bride").classList.remove("is-active");
+        DOM.commentInput.value = "";
+        checkLock();
       }
       checkLock();
     
@@ -625,7 +641,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         checkLock();
         const sent = await sendLive(msg);
         if (sent) {
-          msgEl.value = "";
+          resetWishProfile();
           DOM.modalProfile.classList.add("is-hidden");
         }
       });
@@ -644,13 +660,17 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         let row;
         try {
           row = await lclnWallRequest("POST", { name: p.name, side: p.side, status: "live", guests: 0, message: txt });
-        } catch (error) { toast(error.message); return false; }
+        } catch (error) {
+          if (error.message.includes("đã gửi lời chúc rồi")) resetWishProfile();
+          toast(error.message);
+          return false;
+        }
         wallCache.push(row);
         const sentItem = render(row);
         lclnCelebrate("Cảm ơn quý khách đã gửi lời chúc/ tham gia tiệc cưới đến gia đình chúng tôi.", () => {
           if (window.lclnWall && sentItem) window.lclnWall.focusMine(sentItem, 3000);
         });
-        DOM.commentInput.value = "";
+        resetWishProfile();
         void notifyTelegram({
           type: "wish",
           name: p.name,
@@ -763,7 +783,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
             return;
           }
           const finalMsg = msg || (rsvpStatus === "yes" ? `Sẽ đến ${rsvpCount} khách` : "Không đến được");
-          if (!(await validate(name, finalMsg))) return;
+          if (!(await validate(name, finalMsg, rsvpStatus))) return;
           const savedRecord = {
             name,
             side: rsvpSide,
