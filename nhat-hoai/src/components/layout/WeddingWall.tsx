@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 export function WeddingWall() {
   return (
-<section className="section_six">
+<section className="section_six" data-section-id="wall">
   <div className="lcln-card" id="lcln-timeline">
     <h2 className="lcln-title">Lịch Trình Ngày Cưới</h2>
     <div className="lcln-timeline">

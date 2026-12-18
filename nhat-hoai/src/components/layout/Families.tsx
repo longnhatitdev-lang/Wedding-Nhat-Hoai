@@ -2,13 +2,13 @@
 /* eslint-disable @next/next/no-img-element */
 export function Families() {
   return (
-<section className="section_three">
+<section className="section_three" data-section-id="families">
   <div className="gallery-grid" data-lightbox>
     <div className="gallery-grid__item">
-      <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/mau1.webp" alt="Ảnh Gallery 1" />
+      <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/aaa.PNG" alt="Ảnh Gallery 1" />
     </div>
     <div className="gallery-grid__item">
-      <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/mau2.webp" alt="Ảnh Gallery 2" />
+      <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/aaa.PNG" alt="Ảnh Gallery 2" />
     </div>
     <div className="gallery-grid__item">
       <img decoding="async" loading="lazy" className="gallery-grid__image" src="/asset/img/nhathoai.jpg" alt="Ảnh Gallery 3" />

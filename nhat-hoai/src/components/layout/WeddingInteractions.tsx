@@ -1,13 +1,16 @@
 // @ts-nocheck
 "use client";
 import { useEffect, useRef } from "react";
-import { renderWeddingDate } from "./wedding-calendar";
+import { renderWeddingCalendarImage, renderWeddingDate } from "./wedding-calendar";
 import { applyGiftSettings } from "./gift-settings";
-import { applyWeddingTexts, applyWeddingTextStyles } from "./editable-text";
+import { applyWeddingTexts, applyWeddingTextStyles, editableTextSelectors } from "./editable-text";
 import {
   applyAudioSettings,
   applyCustomImages,
+  applyCustomBlocks,
   applyElementPositions,
+  applyImagePositions,
+  applySectionOrder,
   applySliderImages,
   applyStoryItems,
   applyVenueVideo,
@@ -1215,16 +1218,18 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       const slidesData = savedSlides.length
         ? savedSlides
         : [
-            { src: "/asset/img/mau1.webp", alt: "Slider 1" },
+            { src: "/asset/img/aaa.PNG", alt: "Slider 1" },
             { src: "/asset/img/nhathoai.jpg", alt: "Slider 2" },
-            { src: "/asset/img/mau2.webp", alt: "Slider 3" },
+            { src: "/asset/img/aaa.PNG", alt: "Slider 3" },
             { src: "/asset/img/nhathoai.jpg", alt: "Slider 4" },
-            { src: "/asset/img/mau1.webp", alt: "Slider 5" },
-            { src: "/asset/img/mau2.webp", alt: "Slider 6" },
+            { src: "/asset/img/aaa.PNG", alt: "Slider 5" },
+            { src: "/asset/img/aaa.PNG", alt: "Slider 6" },
             { src: "/asset/img/nhathoai.jpg", alt: "Slider 7" },
+            { src: "/asset/img/aaa.PNG", alt: "Slider 8" },
+            { src: "/asset/img/aaa.PNG", alt: "Slider 9" },
           ];
     
-      let currentIndex = Math.max(0, Math.min(3, slidesData.length - 1));
+      let currentIndex = Math.floor((slidesData.length - 1) / 2);
       const prevBtn = document.getElementById("prev");
       const nextBtn = document.getElementById("next");
       const sliderWrapper = document.getElementById("weddingSlider");
@@ -1278,20 +1283,19 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         const slideElements = stage.querySelectorAll(".slide");
         const total = slidesData.length;
     
-        // Cập nhật slide (Giữ nguyên logic & class cũ)
         slideElements.forEach((slide, index) => {
           let offset = index - currentIndex;
     
-          if (offset < -3) offset += total;
-          if (offset > 3) offset -= total;
+          if (offset > total / 2) offset -= total;
+          else if (offset < -total / 2) offset += total;
     
           slide.className = "slide";
     
           if (offset === 0) {
             slide.classList.add("active");
-          } else if (offset < 0) {
+          } else if (offset < 0 && Math.abs(offset) <= 4) {
             slide.classList.add("left", `left-${Math.abs(offset)}`);
-          } else if (offset > 0) {
+          } else if (offset > 0 && offset <= 4) {
             slide.classList.add("right", `right-${offset}`);
           }
         });
@@ -1624,6 +1628,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         current = side;
         const c = readCfg()[side] || {};
         if (c.date) renderWeddingDate(c.date, c.time || "00:00");
+        renderWeddingCalendarImage(c.calendarImage);
         const lp = $(".date-top>p:last-child");
         if (lp && c.lunar != null) lp.textContent = c.lunar;
         const ad = $(".address");
@@ -1639,8 +1644,11 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         applyWeddingTexts(c.texts);
         applyWeddingTextStyles(c.textStyles);
         applyCustomImages(c.images);
+        applyImagePositions(c.imagePositions);
         applySliderImages(c.sliderImages);
         applyStoryItems(c.story);
+        applySectionOrder(c.sectionOrder);
+        applyCustomBlocks(c.customBlocks, editableTextSelectors);
         applyVenueVideo(c.videoUrl);
         applyElementPositions(c.elementPositions);
         applyAudioSettings(c.audio);
@@ -1672,12 +1680,16 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
           e.preventDefault();
           go(a.dataset.side);
         });
-        let lastY = window.scrollY;
+        let lastDirectionY = window.scrollY;
         window.addEventListener("scroll", () => {
-          const y = window.scrollY, dy = y - lastY;
-          if (dy < -4) nav.classList.add("show");
-          else if (dy > 4) nav.classList.remove("show");
-          lastY = y;
+          const y = window.scrollY, dy = y - lastDirectionY;
+          if (dy < -4) {
+            nav.classList.add("show");
+            lastDirectionY = y;
+          } else if (dy > 4) {
+            nav.classList.remove("show");
+            lastDirectionY = y;
+          }
         }, { passive: true });
       }
       apply(current);
@@ -1686,8 +1698,8 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
     // Nội dung website chỉ tải khi mở hoặc tải lại trang; không polling và không ép refresh.
     
     // ==========================================
-    // HIỆU ỨNG HIỆN DẦN / MỜ DẦN KHI CUỘN (rồng, phượng, mây, chữ, ảnh...)
-    // Vào màn hình thì hiện, ra khỏi màn hình thì mờ đi; cuộn lên/xuống hay tự cuộn đều chạy lại.
+    // HIỆU ỨNG HIỆN DẦN KHI CUỘN (rồng, phượng, mây, chữ, ảnh...)
+    // Chỉ chạy một lần khi phần tử xuất hiện, tránh lặp animation khi cuộn qua lại.
     // Mặc định theo RULES bên dưới; từng đối tượng có thể chọn kiểu riêng trong admin
     // (lưu thành data-fx="up|down|left|right|zoom|swoop-l|swoop-r|fade|none", data-fx-speed="fast|slow").
     // ==========================================
@@ -1710,7 +1722,11 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
           started = true;
           if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
           const io = new IntersectionObserver(
-            (es) => es.forEach((e) => e.target.classList.toggle("lcln-seen", e.isIntersecting)),
+            (es) => es.forEach((e) => {
+              if (!e.isIntersecting) return;
+              e.target.classList.add("lcln-seen");
+              io.unobserve(e.target);
+            }),
             { threshold: 0, rootMargin: "-6% 0px -6% 0px" },
           );
           const perParent = new Map(), done = new Set();
@@ -1755,9 +1771,25 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       window.lclnAutoScroll.start();
     }
   }, []);
-  return !isPreview && autoScroll.isPausedByUser ? (
-    <button type="button" className="lcln-scroll-resume" onClick={autoScroll.start} aria-label="Tiếp tục tự động cuộn trang">
-      <span aria-hidden="true">▶</span> Tiếp tục cuộn
-    </button>
+  return !isPreview && autoScroll.isPausedByUser && (autoScroll.canScrollUp || autoScroll.canScrollDown) ? (
+    <div className="lcln-scroll-controls" role="group" aria-label="Điều khiển cuộn trang">
+      {autoScroll.canScrollUp && (
+        <div className="lcln-scroll-control-item">
+          <button type="button" onClick={() => autoScroll.scrollInDirection(-1)} aria-label="Cuộn lên">
+            <span aria-hidden="true">↑</span>
+          </button>
+        </div>
+      )}
+      {autoScroll.canScrollDown && (
+        <div className="lcln-scroll-control-item">
+          <button type="button" onClick={() => {
+            document.getElementById("lcln-side-nav")?.classList.remove("show");
+            autoScroll.scrollInDirection(1);
+          }} aria-label="Cuộn xuống">
+            <span aria-hidden="true">↓</span>
+          </button>
+        </div>
+      )}
+    </div>
   ) : null;
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPublicWeddingSettings } from "@/action/admin";
 import type { AlbumImage } from "@/lib/admin/settings";
-const defaultAlbum: AlbumImage[] = ["/asset/img/aaa.PNG", "/asset/img/mau1.webp", "/asset/img/nhathoai.jpg", "/asset/img/mau2.webp"].map((url) => ({ url, caption: "" }));
+const defaultAlbum: AlbumImage[] = ["/asset/img/aaa.PNG", "/asset/img/aaa.PNG", "/asset/img/nhathoai.jpg", "/asset/img/aaa.PNG"].map((url) => ({ url, caption: "" }));
 
 export function AlbumGallery() {
   const [album, setAlbum] = useState<AlbumImage[]>(defaultAlbum);

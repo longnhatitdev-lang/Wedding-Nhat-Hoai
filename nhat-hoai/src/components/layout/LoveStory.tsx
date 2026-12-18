@@ -1,9 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 export function LoveStory() {
   return (
-<section className="section_nine">
+<section className="section_nine" data-section-id="story">
   <div className="lcln-ls-section" id="lcln-ls-love">
-    <div className="lcln-ls-head"><h2 className="lcln-ls-title">Chuyện tình yêu</h2></div>
+    <h2 className="title-big"><span className="lcln-ls-title">Chuyện tình yêu</span></h2>
     <div className="lcln-ls-stage" id="lcln-ls-stage">
       <div className="lcln-ls-orbit" aria-hidden="true" />
       <div className="lcln-ls-glow" aria-hidden="true" />

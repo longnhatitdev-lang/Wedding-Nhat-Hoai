@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPublicWeddingSettings, saveSide, uploadAlbumImage, uploadAudioFile } from "@/action/admin";
 import type { AlbumImage, Side, SideSettings } from "@/lib/admin/settings";
-import { renderWeddingDate } from "./wedding-calendar";
+import { DEFAULT_CALENDAR_IMAGE, renderWeddingCalendarImage, renderWeddingDate } from "./wedding-calendar";
 import { applyGiftSettings, defaultGiftSettings, type GiftRecipient } from "./gift-settings";
 import {
   applyWeddingTexts,
@@ -16,16 +16,23 @@ import {
 import {
   applyAudioSettings,
   applyCustomImages,
+  applyCustomBlocks,
   applyElementPositions,
+  applyImagePositions,
+  applySectionOrder,
   applySliderImages,
   applyStoryItems,
   applyVenueVideo,
   applyWidgetSettings,
+  DEFAULT_PAGE_SECTION_ORDER,
   defaultAudioSettings,
   defaultWidgetSettings,
   editableImageSelectors,
+  weddingSectionSources,
+  type CustomWeddingBlock,
   type SliderImageItem,
   type StoryItem,
+  type WeddingSectionSource,
   type WeddingImageKey,
   type WidgetSettings,
 } from "./wedding-customizer";
@@ -45,7 +52,8 @@ type ActiveModal =
   | { type: "video" }
   | { type: "gift" }
   | { type: "audio" }
-  | { type: "widget" };
+  | { type: "widget" }
+  | { type: "builder" };
 
 type UndoSnapshot = {
   settings: SideSettings;
@@ -67,19 +75,19 @@ const FONT_OPTIONS = [
 ];
 
 const DEFAULT_SLIDES: SliderImageItem[] = [
-  { src: "/asset/img/mau1.webp", alt: "Slider 1" },
+  { src: "/asset/img/aaa.PNG", alt: "Slider 1" },
   { src: "/asset/img/nhathoai.jpg", alt: "Slider 2" },
-  { src: "/asset/img/mau2.webp", alt: "Slider 3" },
+  { src: "/asset/img/aaa.PNG", alt: "Slider 3" },
   { src: "/asset/img/nhathoai.jpg", alt: "Slider 4" },
-  { src: "/asset/img/mau1.webp", alt: "Slider 5" },
-  { src: "/asset/img/mau2.webp", alt: "Slider 6" },
+  { src: "/asset/img/aaa.PNG", alt: "Slider 5" },
+  { src: "/asset/img/aaa.PNG", alt: "Slider 6" },
   { src: "/asset/img/nhathoai.jpg", alt: "Slider 7" },
+  { src: "/asset/img/aaa.PNG", alt: "Slider 8" },
+  { src: "/asset/img/aaa.PNG", alt: "Slider 9" },
 ];
 
 const SITE_ASSETS = [
   "/asset/img/aaa.PNG",
-  "/asset/img/mau1.webp",
-  "/asset/img/mau2.webp",
   "/asset/img/nhathoai.jpg",
   "/asset/img_backgroud/IMG_3758.WEBP",
   "/asset/icon/double-happiness.webp",
@@ -100,6 +108,7 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     gifts: initial.gifts ?? defaultGiftSettings,
     textStyles: initial.textStyles ?? {},
     images: initial.images ?? {},
+    imagePositions: initial.imagePositions ?? {},
     sliderImages: initial.sliderImages,
     story: initial.story,
     elementPositions: initial.elementPositions ?? {},
@@ -116,14 +125,25 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
   const [toastMsg, setToastMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [dotsTarget, setDotsTarget] = useState<{ key: string; top: number; left: number } | null>(null);
+  const [builderTarget, setBuilderTarget] = useState<{ anchorKey: string; sectionId: WeddingSectionSource; top: number; left: number } | null>(null);
+  const [builderDraft, setBuilderDraft] = useState<CustomWeddingBlock | null>(null);
+  const [builderSaveScope, setBuilderSaveScope] = useState<"current" | "both">("current");
+  const [otherSideSettings, setOtherSideSettings] = useState<SideSettings | null>(null);
 
   const edits = useRef<WeddingTexts>({ ...initial.texts });
   const address = useRef(initial.address);
   const lunar = useRef(initial.lunar);
   const settingsRef = useRef(settings);
+  const otherSideSettingsRef = useRef<SideSettings | null>(otherSideSettings);
+  const builderTargetElementRef = useRef<HTMLElement | null>(null);
+  const builderTargetAnchorRef = useRef("");
+  const draggedSectionIdRef = useRef<WeddingSectionSource | null>(null);
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+  useEffect(() => {
+    otherSideSettingsRef.current = otherSideSettings;
+  }, [otherSideSettings]);
   const suppressNextClick = useRef(false);
   const [history, setHistory] = useState<UndoSnapshot[]>([]);
   const lastTextPushRef = useRef(0);
@@ -177,7 +197,10 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
       if (lp) lp.textContent = prev.lunar;
       if (prev.settings.sliderImages) applySliderImages(prev.settings.sliderImages);
       if (prev.settings.story) applyStoryItems(prev.settings.story);
+      applySectionOrder(prev.settings.sectionOrder ?? DEFAULT_PAGE_SECTION_ORDER);
+      applyCustomBlocks(prev.settings.customBlocks, editableTextSelectors);
       applyElementPositions(prev.settings.elementPositions ?? {});
+      applyImagePositions(prev.settings.imagePositions ?? {});
       showToast("Đã hoàn tác thao tác trước đó.");
       return stack.slice(0, -1);
     });
@@ -202,9 +225,15 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     void getPublicWeddingSettings()
       .then((res) => {
         if (Array.isArray(res.album)) setAlbumList(res.album);
+        const other = side === "trai" ? res.gai : res.trai;
+        otherSideSettingsRef.current = other;
+        setOtherSideSettings(other);
       })
-      .catch(() => {});
-  }, []);
+      .catch((error) => {
+        const message = error instanceof Error ? error.message : "Không thể tải dữ liệu thiết lập.";
+        showToast(message);
+      });
+  }, [side, showToast]);
 
   const save = useCallback(async () => {
     setBusy(true);
@@ -216,13 +245,40 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
         lunar: lunar.current,
         texts: edits.current,
       };
-      await saveSide(side, value);
+      const currentBlocks = value.customBlocks ?? [];
+      const other = otherSideSettingsRef.current;
+      const shouldSync = currentBlocks.some((block) => block.saveScope === "both") ||
+        Boolean(other?.customBlocks?.some((block) => block.saveScope === "both"));
+      if (shouldSync) {
+        if (!other) throw new Error("Chưa tải được cấu hình của bên còn lại để đồng bộ.");
+        const currentById = new Map(currentBlocks.map((block) => [block.id, block]));
+        const otherBlocks = (other.customBlocks ?? []).filter((block) =>
+          !currentById.has(block.id) && block.saveScope !== "both",
+        );
+        const nextOther: SideSettings = {
+          ...other,
+          customBlocks: [
+            ...otherBlocks,
+            ...currentBlocks.filter((block) => block.saveScope === "both"),
+          ],
+        };
+        await Promise.all([
+          saveSide(side, value),
+          saveSide(side === "trai" ? "gai" : "trai", nextOther),
+        ]);
+        otherSideSettingsRef.current = nextOther;
+        setOtherSideSettings(nextOther);
+      } else {
+        await saveSide(side, value);
+      }
       setSettings(value);
-      showToast("Đã lưu thay đổi thành công!");
-      window.parent?.postMessage({ type: "lcln-admin-save-result", ok: true, message: "Đã lưu thay đổi!" }, "*");
-    } catch {
-      showToast("Không thể lưu. Vui lòng kiểm tra lại dữ liệu.");
-      window.parent?.postMessage({ type: "lcln-admin-save-result", ok: false, message: "Lỗi khi lưu!" }, "*");
+      const message = shouldSync ? "Đã lưu thành phần cho cả hai bên!" : "Đã lưu thay đổi cho bên đang sửa!";
+      showToast(message);
+      window.parent?.postMessage({ type: "lcln-admin-save-result", ok: true, message }, "*");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Đã xảy ra lỗi không xác định.";
+      showToast(`Không thể lưu: ${message}`);
+      window.parent?.postMessage({ type: "lcln-admin-save-result", ok: false, message }, "*");
     } finally {
       setBusy(false);
     }
@@ -330,6 +386,80 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
       if (target) updateDotsPosition(target);
     };
 
+    const setBuilderTargetPosition = (element: HTMLElement) => {
+      const anchorKey = element.dataset.builderAnchor;
+      const sectionId = element.dataset.builderSection ||
+        element.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId;
+      if (!anchorKey || !sectionId || !weddingSectionSources.includes(sectionId as WeddingSectionSource)) return;
+      const rect = element.getBoundingClientRect();
+      builderTargetElementRef.current = element;
+      builderTargetAnchorRef.current = anchorKey;
+      setBuilderTarget({
+        anchorKey,
+        sectionId: sectionId as WeddingSectionSource,
+        top: Math.max(8, Math.min(window.innerHeight - 40, rect.top - 36)),
+        left: Math.max(8, Math.min(window.innerWidth - 120, rect.right + 4)),
+      });
+    };
+
+    const onBuilderPointerOver = (event: PointerEvent) => {
+      if (draggedSectionIdRef.current) return;
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-builder-anchor]");
+      if (!target || target.closest(".lcln-admin-builder-tools, .lcln-admin-modal-backdrop")) return;
+      if (target.dataset.builderAnchor === builderTargetAnchorRef.current && builderTargetElementRef.current === target) return;
+      setBuilderTargetPosition(target);
+    };
+
+    const updateBuilderTargetPosition = () => {
+      const element = builderTargetElementRef.current;
+      if (!element?.isConnected) {
+        builderTargetElementRef.current = null;
+        builderTargetAnchorRef.current = "";
+        setBuilderTarget(null);
+        return;
+      }
+      setBuilderTargetPosition(element);
+    };
+
+    const clearSectionDropTargets = () => {
+      document.querySelectorAll<HTMLElement>("[data-section-drag-over]").forEach((section) => {
+        delete section.dataset.sectionDragOver;
+      });
+    };
+
+    const onSectionDragOver = (event: DragEvent) => {
+      if (!draggedSectionIdRef.current) return;
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("main > section[data-section-id]");
+      if (!target || !DEFAULT_PAGE_SECTION_ORDER.includes(target.dataset.sectionId as WeddingSectionSource)) return;
+      event.preventDefault();
+      clearSectionDropTargets();
+      target.dataset.sectionDragOver = "true";
+    };
+
+    const onSectionDrop = (event: DragEvent) => {
+      const fromId = draggedSectionIdRef.current;
+      if (!fromId) return;
+      const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("main > section[data-section-id]");
+      const toId = target?.dataset.sectionId as WeddingSectionSource | undefined;
+      if (target && toId && DEFAULT_PAGE_SECTION_ORDER.includes(toId)) {
+        event.preventDefault();
+        const order = settingsRef.current.sectionOrder ?? DEFAULT_PAGE_SECTION_ORDER;
+        const next = reorderList(order, order.indexOf(fromId), order.indexOf(toId));
+        if (next !== order) {
+          pushHistory();
+          setSettings((prev) => ({ ...prev, sectionOrder: next }));
+          showToast("Đã đổi thứ tự section. Nhấn Lưu để áp dụng.");
+        }
+      }
+      draggedSectionIdRef.current = null;
+      clearSectionDropTargets();
+    };
+
+    const onSectionDragEnd = () => {
+      draggedSectionIdRef.current = null;
+      clearSectionDropTargets();
+    };
+
     const onDblClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
       if (target.closest("#js-open-rsvp")) {
@@ -348,7 +478,7 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
       }
 
       const target = event.target as HTMLElement;
-      if (target.closest(".lcln-admin-modal-backdrop, .lcln-admin-dots-btn, .lcln-admin-toast")) return;
+      if (target.closest(".lcln-admin-modal-backdrop, .lcln-admin-dots-btn, .lcln-admin-builder-tools, .lcln-admin-toast")) return;
 
       // Audio icon
       if (target.closest("#audio_play")) {
@@ -455,6 +585,11 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     let startY = 0;
     let baseX = 0;
     let baseY = 0;
+    let dragImageKey: WeddingImageKey | null = null;
+    let baseImagePosition = { x: 50, y: 50 };
+    let imageOverflow = { x: 0, y: 0 };
+    let nextImagePosition: { x: number; y: number } | null = null;
+    const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
 
     const clearHold = () => {
       if (holdTimer) {
@@ -466,7 +601,7 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       const target = event.target as HTMLElement;
-      if (target.closest(".lcln-admin-modal-backdrop, .lcln-admin-dots-btn")) return;
+      if (target.closest(".lcln-admin-modal-backdrop, .lcln-admin-dots-btn, .lcln-admin-builder-tools")) return;
       const candidate = target.closest<HTMLElement>("[data-drag-key]");
       if (!candidate) return;
 
@@ -474,17 +609,38 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
       startY = event.clientY;
       dragEl = candidate;
       dragKey = candidate.dataset.dragKey || "";
+      dragImageKey = candidate instanceof HTMLImageElement && candidate.dataset.editImg
+        ? candidate.dataset.editImg as WeddingImageKey
+        : null;
       dragging = false;
+      nextImagePosition = null;
 
       clearHold();
       holdTimer = setTimeout(() => {
         if (!dragEl) return;
         dragging = true;
-        const pos = settingsRef.current.elementPositions?.[dragKey] ?? { x: 0, y: 0 };
-        baseX = pos.x;
-        baseY = pos.y;
         dragEl.dataset.dragActive = "true";
-        showToast("Đang kéo di chuyển tự do — thả tay để đặt vị trí");
+        if (dragImageKey && dragEl instanceof HTMLImageElement) {
+          const pos = settingsRef.current.imagePositions?.[dragImageKey] ?? { x: 50, y: 50 };
+          baseImagePosition = { x: clampPercent(pos.x), y: clampPercent(pos.y) };
+          dragEl.style.removeProperty("translate");
+          dragEl.style.objectFit = "cover";
+          dragEl.style.objectPosition = `${baseImagePosition.x}% ${baseImagePosition.y}%`;
+          const rect = dragEl.getBoundingClientRect();
+          const naturalWidth = dragEl.naturalWidth || rect.width || 1;
+          const naturalHeight = dragEl.naturalHeight || rect.height || 1;
+          const scale = Math.max(rect.width / naturalWidth, rect.height / naturalHeight);
+          imageOverflow = {
+            x: Math.max(0, naturalWidth * scale - rect.width),
+            y: Math.max(0, naturalHeight * scale - rect.height),
+          };
+          showToast("Kéo ảnh trong khung để căn chỉnh — thả tay để hoàn tất");
+        } else {
+          const pos = settingsRef.current.elementPositions?.[dragKey] ?? { x: 0, y: 0 };
+          baseX = pos.x;
+          baseY = pos.y;
+          showToast("Đang kéo di chuyển tự do — thả tay để đặt vị trí");
+        }
       }, 340);
     };
 
@@ -500,7 +656,15 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
         return;
       }
       event.preventDefault();
-      dragEl.style.translate = `${baseX + dx}px ${baseY + dy}px`;
+      if (dragImageKey && dragEl instanceof HTMLImageElement) {
+        nextImagePosition = {
+          x: imageOverflow.x > 0 ? clampPercent(baseImagePosition.x - (dx / imageOverflow.x) * 100) : baseImagePosition.x,
+          y: imageOverflow.y > 0 ? clampPercent(baseImagePosition.y - (dy / imageOverflow.y) * 100) : baseImagePosition.y,
+        };
+        dragEl.style.objectPosition = `${nextImagePosition.x}% ${nextImagePosition.y}%`;
+      } else {
+        dragEl.style.translate = `${baseX + dx}px ${baseY + dy}px`;
+      }
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -513,23 +677,47 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
         delete dragEl.dataset.dragActive;
         suppressNextClick.current = true;
         pushHistory();
-        setSettings((prev) => ({
-          ...prev,
-          elementPositions: { ...(prev.elementPositions ?? {}), [dragKey]: nextPos },
-        }));
+        if (dragImageKey && dragEl instanceof HTMLImageElement) {
+          const imageKey = dragImageKey;
+          const position = nextImagePosition ?? baseImagePosition;
+          setSettings((prev) => {
+            const elementPositions = { ...(prev.elementPositions ?? {}) };
+            delete elementPositions[`img:${imageKey}`];
+            return {
+              ...prev,
+              imagePositions: { ...(prev.imagePositions ?? {}), [imageKey]: position },
+              elementPositions,
+            };
+          });
+          showToast("Đã căn khung ảnh. Nhấn Lưu để xuất bản.");
+        } else {
+          setSettings((prev) => ({
+            ...prev,
+            elementPositions: { ...(prev.elementPositions ?? {}), [dragKey]: nextPos },
+          }));
+        }
       }
       dragEl = null;
+      dragKey = "";
+      dragImageKey = null;
       dragging = false;
+      nextImagePosition = null;
     };
 
     document.addEventListener("input", onInput);
     document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("pointerover", onBuilderPointerOver);
     document.addEventListener("dblclick", onDblClick, true);
     document.addEventListener("click", onClickCapture, true);
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerup", onPointerUp);
     document.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("scroll", updateBuilderTargetPosition, true);
+    window.addEventListener("resize", updateBuilderTargetPosition);
+    document.addEventListener("dragover", onSectionDragOver);
+    document.addEventListener("drop", onSectionDrop);
+    document.addEventListener("dragend", onSectionDragEnd);
 
     return () => {
       cancelAnimationFrame(frame);
@@ -537,12 +725,19 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
       document.body.classList.remove("wedding-preview");
       document.removeEventListener("input", onInput);
       document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("pointerover", onBuilderPointerOver);
       document.removeEventListener("dblclick", onDblClick, true);
       document.removeEventListener("click", onClickCapture, true);
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerup", onPointerUp);
       document.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("scroll", updateBuilderTargetPosition, true);
+      window.removeEventListener("resize", updateBuilderTargetPosition);
+      document.removeEventListener("dragover", onSectionDragOver);
+      document.removeEventListener("drop", onSectionDrop);
+      document.removeEventListener("dragend", onSectionDragEnd);
+      clearSectionDropTargets();
       markedText.forEach((el) => {
         el.removeAttribute("contenteditable");
         delete el.dataset.editKey;
@@ -571,6 +766,10 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
   }, [settings.images]);
 
   useEffect(() => {
+    applyImagePositions(settings.imagePositions);
+  }, [settings.imagePositions]);
+
+  useEffect(() => {
     applyAudioSettings(settings.audio);
   }, [settings.audio]);
 
@@ -581,6 +780,12 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
   useEffect(() => {
     applyVenueVideo(settings.videoUrl);
   }, [settings.videoUrl]);
+
+  useEffect(() => {
+    applySectionOrder(settings.sectionOrder ?? DEFAULT_PAGE_SECTION_ORDER);
+    applyCustomBlocks(settings.customBlocks, editableTextSelectors);
+    applyElementPositions(settings.elementPositions ?? {});
+  }, [settings.sectionOrder, settings.customBlocks, settings.elementPositions]);
 
   const updateTextStyle = (key: string, patch: Partial<TextStyleConfig>) => {
     updateSettingsWithHistory((prev) => {
@@ -593,12 +798,23 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
   };
 
   const replaceImage = (key: WeddingImageKey, url: string) => {
-    updateSettingsWithHistory((prev) => ({
-      ...prev,
-      images: { ...(prev.images ?? {}), [key]: url },
-    }));
+    updateSettingsWithHistory((prev) => {
+      const imagePositions = { ...(prev.imagePositions ?? {}) };
+      delete imagePositions[key];
+      return {
+        ...prev,
+        images: { ...(prev.images ?? {}), [key]: url },
+        imagePositions,
+      };
+    });
     setModal((prev) => (prev?.type === "image" ? { ...prev, currentSrc: url } : prev));
     showToast("Đã cập nhật ảnh. Nhấn Lưu trong menu để xuất bản.");
+  };
+
+  const updateCalendarImage = (url: string) => {
+    setSettings((current) => ({ ...current, calendarImage: url }));
+    renderWeddingCalendarImage(url);
+    showToast("Đã cập nhật ảnh trái tim lịch. Nhấn Lưu trong menu để xuất bản.");
   };
 
   const updateSlides = (nextSlides: SliderImageItem[]) => {
@@ -660,8 +876,186 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     return next;
   }
 
+  const startBuilder = () => {
+    if (!builderTarget) {
+      showToast("Hãy chọn vị trí muốn chèn thành phần.");
+      return;
+    }
+    collectSiteImages();
+    setBuilderDraft(null);
+    setBuilderSaveScope("current");
+    setModal({ type: "builder" });
+  };
+
+  const chooseBuilderType = (type: CustomWeddingBlock["type"]) => {
+    if (!builderTarget) return;
+    const targetElement = builderTargetElementRef.current;
+    const sourceTitle = (targetElement?.matches("[data-builder-anchor^='section:']")
+      ? targetElement.querySelector<HTMLElement>(".title-big, h1, h2, h3")
+      : targetElement)?.textContent?.trim().slice(0, 3000) || "";
+    const sourceText = (targetElement?.matches("[data-builder-anchor^='section:']")
+      ? targetElement.querySelector<HTMLElement>(".text_message, p")
+      : targetElement)?.textContent?.trim().slice(0, 3000) || "";
+    const placement = {
+      id: `block-${crypto.randomUUID()}`,
+      sectionId: builderTarget.sectionId,
+      afterKey: builderTarget.anchorKey,
+      saveScope: "current" as const,
+    };
+    const targetImage = targetElement?.querySelector<HTMLImageElement>("img") ??
+      (targetElement instanceof HTMLImageElement ? targetElement : null);
+    const imageSrc = targetImage?.getAttribute("src") || allPickableImages[0] || "";
+    if (type === "heading") setBuilderDraft({ ...placement, type, text: sourceTitle || "Tiêu đề mới" });
+    else if (type === "text") setBuilderDraft({ ...placement, type, text: sourceText || sourceTitle || "Nội dung mới" });
+    else if (type === "image") setBuilderDraft({ ...placement, type, src: imageSrc, alt: "Ảnh mới" });
+    else if (type === "slider") {
+      const currentImages = Array.from(document.querySelectorAll<HTMLImageElement>("#weddingSlider img"))
+        .map((image) => ({ src: image.getAttribute("src") || "", alt: image.alt }))
+        .filter((image) => image.src)
+        .slice(0, 6);
+      setBuilderDraft({ ...placement, type, images: currentImages.length ? currentImages : activeSlides.slice(0, 6) });
+    } else setBuilderDraft({
+      ...placement,
+      type,
+      title: sourceTitle || "Phần nội dung mới",
+      text: sourceText || "Nhập nội dung tại đây.",
+    });
+  };
+
+  const editBuilderBlock = (id: string) => {
+    const block = settingsRef.current.customBlocks?.find((item) => item.id === id);
+    if (!block) return;
+    setBuilderDraft(block);
+    setBuilderSaveScope(block.saveScope);
+    setModal({ type: "builder" });
+  };
+
+  const updateBuilderText = (text: string, field: "text" | "title" = "text") => {
+    setBuilderDraft((current) => {
+      if (!current) return current;
+      if (field === "title" && current.type === "section") return { ...current, title: text };
+      if (field === "text" && (current.type === "heading" || current.type === "text" || current.type === "section")) {
+        return { ...current, text };
+      }
+      return current;
+    });
+  };
+
+  const updateBuilderImage = (index: number, src: string) => {
+    setBuilderDraft((current) => {
+      if (!current) return current;
+      if (current.type === "image") return { ...current, src };
+      if (current.type === "slider") {
+        return { ...current, images: current.images.map((image, imageIndex) => imageIndex === index ? { ...image, src } : image) };
+      }
+      return current;
+    });
+  };
+
+  const addBuilderImage = (src: string) => {
+    setBuilderDraft((current) =>
+      current?.type === "slider" && current.images.length < 30
+        ? { ...current, images: [...current.images, { src }] }
+        : current,
+    );
+  };
+
+  const removeBuilderImage = (index: number) => {
+    setBuilderDraft((current) =>
+      current?.type === "slider" && current.images.length > 1
+        ? { ...current, images: current.images.filter((_, imageIndex) => imageIndex !== index) }
+        : current,
+    );
+  };
+
+  const commitBuilderBlock = () => {
+    if (!builderDraft) return;
+    const block = { ...builderDraft, saveScope: builderSaveScope } as CustomWeddingBlock;
+    updateSettingsWithHistory((prev) => {
+      const current = prev.customBlocks ?? [];
+      const exists = current.some((item) => item.id === block.id);
+      return {
+        ...prev,
+        customBlocks: exists
+          ? current.map((item) => item.id === block.id ? block : item)
+          : [...current, block],
+      };
+    });
+    setModal(null);
+    setBuilderDraft(null);
+    showToast(builderSaveScope === "both"
+      ? "Đã thêm thành phần cho cả hai bên. Nhấn Lưu để áp dụng."
+      : "Đã thêm thành phần cho bên đang sửa. Nhấn Lưu để áp dụng.");
+  };
+
+  const removeBuilderBlock = (id: string) => {
+    updateSettingsWithHistory((prev) => {
+      const customBlocks = prev.customBlocks ?? [];
+      const removedIds = new Set([id]);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        customBlocks.forEach((block) => {
+          if (block.afterKey.startsWith("block:") && removedIds.has(block.afterKey.slice(6)) && !removedIds.has(block.id)) {
+            removedIds.add(block.id);
+            changed = true;
+          }
+        });
+      }
+      return { ...prev, customBlocks: customBlocks.filter((block) => !removedIds.has(block.id)) };
+    });
+    setBuilderTarget(null);
+    builderTargetElementRef.current = null;
+    builderTargetAnchorRef.current = "";
+    showToast("Đã xoá thành phần mới. Nhấn Lưu để áp dụng.");
+  };
+
   return (
     <>
+      {builderTarget && (
+        <div className="lcln-admin-builder-tools" style={{ top: builderTarget.top, left: builderTarget.left }}>
+          <button type="button" aria-label="Thêm thành phần" title="Thêm thành phần" onClick={startBuilder}>+</button>
+          {DEFAULT_PAGE_SECTION_ORDER.includes(builderTarget.sectionId) && (
+            <button
+              type="button"
+              className="lcln-admin-builder-section-handle"
+              aria-label="Kéo để đổi thứ tự section"
+              title="Kéo để đổi thứ tự section"
+              draggable
+              onDragStart={(event) => {
+                draggedSectionIdRef.current = builderTarget.sectionId;
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", builderTarget.sectionId);
+              }}
+              onDragEnd={() => {
+                draggedSectionIdRef.current = null;
+              }}
+            >
+              ⠿
+            </button>
+          )}
+          {builderTarget.anchorKey.startsWith("block:") && (
+            <>
+              <button
+                type="button"
+                aria-label="Sửa thành phần"
+                title="Sửa thành phần"
+                onClick={() => editBuilderBlock(builderTarget.anchorKey.slice(6))}
+              >
+                ✎
+              </button>
+              <button
+                type="button"
+                aria-label="Xoá thành phần"
+                title="Xoá thành phần"
+                onClick={() => removeBuilderBlock(builderTarget.anchorKey.slice(6))}
+              >
+                ×
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {dotsTarget && (
         <button
           type="button"
@@ -686,7 +1080,7 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
             if (e.target === e.currentTarget) setModal(null);
           }}
         >
-          <div className="lcln-admin-modal" role="dialog" aria-modal="true">
+          <div className={`lcln-admin-modal${modal.type === "builder" ? " lcln-admin-modal--builder" : ""}`} role="dialog" aria-modal="true">
             {/* TEXT STYLE MODAL */}
             {modal.type === "text-style" && (() => {
               const st = settings.textStyles?.[modal.key] ?? {};
@@ -795,6 +1189,9 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
                     Album ảnh
                   </button>
                 </div>
+                <p style={{ fontSize: 12, margin: "0 0 10px", color: "#6c1d2e" }}>
+                  Đóng cửa sổ này, nhấn giữ ảnh trên bản xem trước rồi kéo để căn ảnh trong khung.
+                </p>
                 {imageTab === "current" ? (
                   <>
                     {modal.currentSrc && (
@@ -1108,7 +1505,7 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
                     onClick={() =>
                       updateStory([
                         ...activeStory,
-                        { title: "Khoảnh khắc mới", text: "Viết câu chuyện của hai bạn…", img: "/asset/img/mau1.webp" },
+                        { title: "Khoảnh khắc mới", text: "Viết câu chuyện của hai bạn…", img: "/asset/img/aaa.PNG" },
                       ])
                     }
                   >
@@ -1188,6 +1585,43 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
                         ))}
                       </select>
                     </label>
+                  </div>
+                  <div className="lcln-admin-card">
+                    <h4>Ảnh trái tim ngày cưới</h4>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={settings.calendarImage || DEFAULT_CALENDAR_IMAGE}
+                      alt=""
+                      style={{ width: 76, height: 76, objectFit: "cover", borderRadius: 8, marginBottom: 10 }}
+                    />
+                    <label className="lcln-admin-field">
+                      Đường dẫn ảnh
+                      <input
+                        value={settings.calendarImage ?? DEFAULT_CALENDAR_IMAGE}
+                        onChange={(e) => updateCalendarImage(e.target.value)}
+                        placeholder="/asset/img/… hoặc https://…"
+                      />
+                    </label>
+                    <label className="lcln-admin-field">
+                      Tải ảnh mới lên
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={busy}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) void handleUploadImage(file, updateCalendarImage);
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="lcln-admin-btn"
+                      onClick={() => updateCalendarImage(DEFAULT_CALENDAR_IMAGE)}
+                    >
+                      Dùng ảnh mặc định
+                    </button>
                   </div>
                   <div className="lcln-admin-btn-row">
                     <button type="button" className="lcln-admin-btn lcln-admin-btn--primary" onClick={() => setModal(null)}>
@@ -1450,6 +1884,146 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
                 </>
               );
             })()}
+
+            {modal.type === "builder" && (
+              <>
+                <div className="lcln-admin-modal__head">
+                  <h3>{builderDraft ? "Chỉnh sửa thành phần" : "Thêm thành phần tái sử dụng"}</h3>
+                  <button type="button" className="lcln-admin-modal__close" onClick={() => { setModal(null); setBuilderDraft(null); }}>×</button>
+                </div>
+                {!builderDraft ? (
+                  <>
+                    <p className="lcln-admin-builder-help">Chọn một thành phần có sẵn trong thiệp. Thành phần mới sẽ được chèn tại dấu cộng vừa nhấn.</p>
+                    <div className="lcln-admin-builder-library">
+                      {([
+                        ["heading", "Tiêu đề", "Dùng lại kiểu tiêu đề đang có"],
+                        ["text", "Văn bản", "Thêm nội dung theo kiểu chữ của thiệp"],
+                        ["image", "Ảnh", "Chọn ảnh từ trang, album hoặc tải lên"],
+                        ["slider", "Slider ảnh", "Tạo dải ảnh cuộn ngang có lightbox"],
+                        ["section", "Section nội dung", "Tạo khung mới gồm tiêu đề và văn bản"],
+                      ] as const).map(([type, title, description]) => (
+                        <button key={type} type="button" className="lcln-admin-builder-card" onClick={() => chooseBuilderType(type)}>
+                          <strong>{title}</strong>
+                          <span>{description}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {(builderDraft.type === "heading" || builderDraft.type === "text") && (
+                      <label className="lcln-admin-field">
+                        {builderDraft.type === "heading" ? "Nội dung tiêu đề" : "Nội dung văn bản"}
+                        <textarea
+                          rows={builderDraft.type === "heading" ? 2 : 5}
+                          maxLength={3000}
+                          value={builderDraft.text}
+                          onChange={(event) => updateBuilderText(event.target.value)}
+                        />
+                      </label>
+                    )}
+                    {builderDraft.type === "section" && (
+                      <>
+                        <label className="lcln-admin-field">
+                          Tiêu đề section
+                          <input maxLength={120} value={builderDraft.title} onChange={(event) => updateBuilderText(event.target.value, "title")} />
+                        </label>
+                        <label className="lcln-admin-field">
+                          Nội dung
+                          <textarea rows={4} maxLength={3000} value={builderDraft.text} onChange={(event) => updateBuilderText(event.target.value)} />
+                        </label>
+                      </>
+                    )}
+                    {(builderDraft.type === "image" || builderDraft.type === "slider") && (
+                      <>
+                        {builderDraft.type === "image" ? (
+                          <label className="lcln-admin-field">
+                            Đường dẫn ảnh
+                            <input value={builderDraft.src} onChange={(event) => updateBuilderImage(0, event.target.value)} />
+                          </label>
+                        ) : (
+                          <>
+                            <p className="lcln-admin-builder-help">Kéo thả để sắp xếp ảnh slider:</p>
+                            {builderDraft.images.map((image, index) => (
+                              <div className="lcln-admin-slider-row" key={`${builderDraft.id}-${index}`}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={image.src} alt="" />
+                                <input value={image.src} aria-label={`Đường dẫn ảnh ${index + 1}`} onChange={(event) => updateBuilderImage(index, event.target.value)} />
+                                <button type="button" className="lcln-admin-btn lcln-admin-btn--danger" disabled={builderDraft.images.length <= 1} onClick={() => removeBuilderImage(index)}>
+                                  Xoá
+                                </button>
+                              </div>
+                            ))}
+                          </>
+                        )}
+                        <label className="lcln-admin-field">
+                          Tải ảnh lên
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={busy || (builderDraft.type === "slider" && builderDraft.images.length >= 30)}
+                            onChange={(event) => {
+                              const file = event.target.files?.[0];
+                              event.target.value = "";
+                              if (file) void handleUploadImage(file, (url) => {
+                                if (builderDraft.type === "image") setBuilderDraft((current) => current?.type === "image" ? { ...current, src: url } : current);
+                                else addBuilderImage(url);
+                              });
+                            }}
+                          />
+                        </label>
+                        {builderDraft.type === "slider" && (
+                          <details className="lcln-admin-builder-library-details">
+                            <summary>Thêm ảnh hiện có ({allPickableImages.length})</summary>
+                            <div className="lcln-admin-img-grid">
+                              {allPickableImages.map((url) => (
+                                <button key={url} type="button" className="lcln-admin-img-pick" onClick={() => addBuilderImage(url)}>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={url} alt="" />
+                                </button>
+                              ))}
+                            </div>
+                          </details>
+                        )}
+                      </>
+                    )}
+                    {builderDraft.type === "image" && (
+                      <details className="lcln-admin-builder-library-details">
+                        <summary>Chọn ảnh có sẵn ({allPickableImages.length})</summary>
+                        <div className="lcln-admin-img-grid">
+                          {allPickableImages.map((url) => (
+                            <button key={url} type="button" className="lcln-admin-img-pick" onClick={() => updateBuilderImage(0, url)}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={url} alt="" />
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                    <div className="lcln-admin-builder-scope">
+                      <strong>Lưu thành phần cho:</strong>
+                      <label>
+                        <input type="radio" name="builder-save-scope" checked={builderSaveScope === "current"} onChange={() => setBuilderSaveScope("current")} />
+                        {side === "trai" ? "Nhà trai" : "Nhà gái"} (mặc định)
+                      </label>
+                      <label>
+                        <input type="radio" name="builder-save-scope" checked={builderSaveScope === "both"} disabled={!otherSideSettings} onChange={() => setBuilderSaveScope("both")} />
+                        Cả hai bên
+                      </label>
+                    </div>
+                    <p className="lcln-admin-builder-help">Sau khi thêm hoặc sửa, nhấn Lưu trên thanh quản trị để xuất bản.</p>
+                    <div className="lcln-admin-btn-row">
+                      <button type="button" className="lcln-admin-btn" onClick={() => { setBuilderDraft(null); setBuilderSaveScope("current"); }}>
+                        Chọn thành phần khác
+                      </button>
+                      <button type="button" className="lcln-admin-btn lcln-admin-btn--primary" onClick={commitBuilderBlock}>
+                        {settings.customBlocks?.some((block) => block.id === builderDraft.id) ? "Cập nhật thành phần" : "Thêm vào trang"}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}

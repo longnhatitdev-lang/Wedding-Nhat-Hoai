@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 export function Opening() {
   return (
-<section className="content_one">
+<section className="content_one" data-section-id="opening">
   <div className="top-baner">
     <img className="img_benner" src="/asset/img_backgroud/IMG_3758.WEBP" alt="ảnh bìa" />
     <img className="img_benner-may float-swing" src="/asset/img_backgroud/cloud1.webp" alt="" />

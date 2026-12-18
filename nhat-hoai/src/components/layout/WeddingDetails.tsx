@@ -2,9 +2,9 @@
 import { WeddingCalendar } from "./WeddingCalendar";
 import { sides } from "./wedding-data";
 
-export function WeddingDetails({ date = sides.trai.date }: { date?: string }) {
+export function WeddingDetails({ date = sides.trai.date, calendarImage }: { date?: string; calendarImage?: string }) {
   return (
-<section className="section_four">
+<section className="section_four" data-section-id="details">
   <div className="container_content-bg">
     <img decoding="async" loading="lazy" src="/asset/img_backgroud/dragon2.webp" alt="" className="bg_right float-swing" />
     <img decoding="async" loading="lazy" src="/asset/img_backgroud/phoenix2.webp" alt="" className="bg_left float-swing" />
@@ -52,7 +52,7 @@ export function WeddingDetails({ date = sides.trai.date }: { date?: string }) {
       </div>
     </div>
   </div>
-  <WeddingCalendar key={date} date={date} />
+  <WeddingCalendar key={date} date={date} image={calendarImage} />
 </section>
 
   );

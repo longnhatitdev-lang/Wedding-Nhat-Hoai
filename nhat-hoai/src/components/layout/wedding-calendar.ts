@@ -1,4 +1,5 @@
 export const weekdayLabels = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"] as const;
+export const DEFAULT_CALENDAR_IMAGE = "/asset/img/nhathoai.jpg";
 const weekdayNames = ["chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"] as const;
 
 export function getWeddingCalendar(date: string) {
@@ -33,4 +34,10 @@ export function renderWeddingDate(date: string, time: string) {
   const monthYear = dateElement?.querySelectorAll(".thang span");
   if (monthYear?.[0]) monthYear[0].textContent = `Tháng ${month}`;
   if (monthYear?.[1]) monthYear[1].textContent = String(year);
+}
+
+export function renderWeddingCalendarImage(image?: string) {
+  window.dispatchEvent(new CustomEvent("wedding-calendar-image-change", {
+    detail: image?.trim() || DEFAULT_CALENDAR_IMAGE,
+  }));
 }

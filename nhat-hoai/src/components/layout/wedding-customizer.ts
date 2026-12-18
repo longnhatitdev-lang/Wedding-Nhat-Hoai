@@ -15,8 +15,68 @@ export type WeddingImageKey = keyof typeof editableImageSelectors;
 export type WeddingImages = Partial<Record<WeddingImageKey, string>>;
 export type SliderImageItem = { src: string; alt?: string };
 export type StoryItem = { title: string; text: string; img: string };
+export type WeddingSectionSource =
+  | "header"
+  | "opening"
+  | "invitation"
+  | "families"
+  | "details"
+  | "venue"
+  | "wall"
+  | "gallery"
+  | "gift"
+  | "story";
+type CustomBlockPlacement = {
+  id: string;
+  sectionId: WeddingSectionSource;
+  afterKey: string;
+  saveScope: "current" | "both";
+};
+export type CustomWeddingBlock =
+  | (CustomBlockPlacement & { type: "heading"; text: string })
+  | (CustomBlockPlacement & { type: "text"; text: string })
+  | (CustomBlockPlacement & { type: "image"; src: string; alt?: string })
+  | (CustomBlockPlacement & { type: "slider"; images: SliderImageItem[] })
+  | (CustomBlockPlacement & { type: "section"; title: string; text: string });
+export const weddingSectionSources: WeddingSectionSource[] = [
+  "header",
+  "opening",
+  "invitation",
+  "families",
+  "details",
+  "venue",
+  "wall",
+  "gallery",
+  "gift",
+  "story",
+];
+export const DEFAULT_PAGE_SECTION_ORDER: WeddingSectionSource[] = [
+  "invitation",
+  "families",
+  "details",
+  "venue",
+  "wall",
+  "gallery",
+  "gift",
+  "story",
+];
+export const builderFunctionSelectors: Record<string, string> = {
+  calendar: ".calendar-card",
+  countdown: ".countdown-card",
+  map: ".content_map",
+  mapButtons: ".section_five .wedding-btn-group",
+  venueVideo: ".content_video",
+  slider: "#weddingSlider",
+  gift: ".gift-sec",
+  audio: "#audio_play",
+  widget: "#js-wedding-widget",
+  loveStory: ".lcln-ls-section",
+  wall: ".wedding-wall",
+};
 export type ElementPosition = { x: number; y: number };
 export type ElementPositions = Record<string, ElementPosition>;
+export type ImagePosition = { x: number; y: number };
+export type ImagePositions = Partial<Record<WeddingImageKey, ImagePosition>>;
 export type AudioSettings = { iconUrl?: string; audioUrl?: string };
 export type WidgetSettings = {
   phone?: string;
@@ -39,6 +99,20 @@ export const defaultWidgetSettings: Required<WidgetSettings> = {
   copyLink: "",
 };
 
+export function applySectionOrder(order: WeddingSectionSource[] = DEFAULT_PAGE_SECTION_ORDER) {
+  const main = document.querySelector<HTMLElement>("main");
+  if (!main) return;
+  const sections = new Map(
+    Array.from(main.querySelectorAll<HTMLElement>(":scope > section[data-section-id]"))
+      .map((section) => [section.dataset.sectionId!, section]),
+  );
+  const footer = main.querySelector<HTMLElement>(":scope > footer");
+  order.forEach((sectionId) => {
+    const section = sections.get(sectionId);
+    if (section) main.insertBefore(section, footer);
+  });
+}
+
 export function applyCustomImages(images: WeddingImages = {}) {
   for (const [key, selector] of Object.entries(editableImageSelectors)) {
     const img = document.querySelector<HTMLImageElement>(selector);
@@ -46,6 +120,23 @@ export function applyCustomImages(images: WeddingImages = {}) {
     if (img && src) {
       img.src = src;
     }
+  }
+}
+
+export function applyImagePositions(positions: ImagePositions = {}) {
+  for (const [key, selector] of Object.entries(editableImageSelectors)) {
+    const img = document.querySelector<HTMLImageElement>(selector);
+    if (!img) continue;
+    const position = positions[key as WeddingImageKey];
+    if (!position) {
+      img.style.removeProperty("object-position");
+      img.style.removeProperty("object-fit");
+      continue;
+    }
+    const x = Number.isFinite(position.x) ? Math.min(100, Math.max(0, position.x)) : 50;
+    const y = Number.isFinite(position.y) ? Math.min(100, Math.max(0, position.y)) : 50;
+    img.style.objectFit = "cover";
+    img.style.objectPosition = `${x}% ${y}%`;
   }
 }
 
@@ -75,8 +166,154 @@ export function applyStoryItems(story?: StoryItem[]) {
   window.dispatchEvent(new CustomEvent("lcln-story-updated", { detail: story }));
 }
 
+export function applyCustomBlocks(blocks: CustomWeddingBlock[] = [], textSelectors: Record<string, string> = {}) {
+  document.querySelectorAll<HTMLElement>("main > [data-section-id]").forEach((section) => {
+    const sectionId = section.dataset.sectionId;
+    if (sectionId) {
+      section.dataset.builderAnchor = `section:${sectionId}`;
+      section.dataset.builderSection = sectionId;
+    }
+  });
+  const allTextSelectors = {
+    ...textSelectors,
+    address: ".section_five .address",
+    lunar: ".date-top > p:last-child",
+  };
+  Object.entries(allTextSelectors).forEach(([key, selector]) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) return;
+    element.dataset.builderAnchor = `text:${key}`;
+    element.dataset.builderSection = element.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId || "";
+  });
+  Object.entries(editableImageSelectors).forEach(([key, selector]) => {
+    const image = document.querySelector<HTMLImageElement>(selector);
+    const anchor = image?.closest<HTMLElement>(".gallery-grid__item") ?? image;
+    if (!anchor) return;
+    anchor.dataset.builderAnchor = `image:${key}`;
+    anchor.dataset.builderSection = anchor.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId || "";
+  });
+  Object.entries(builderFunctionSelectors).forEach(([key, selector]) => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (!element) return;
+    element.dataset.builderAnchor = `element:${key}`;
+    element.dataset.builderSection = element.closest<HTMLElement>("[data-section-id]")?.dataset.sectionId || "";
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-custom-builder-block='true']").forEach((block) => block.remove());
+  const cursors = new Map<string, HTMLElement>();
+
+  blocks.forEach((block) => {
+    const target = document.querySelector<HTMLElement>(
+      `[data-builder-anchor="${CSS.escape(block.afterKey)}"]`,
+    );
+    const anchor = target ?? document.querySelector<HTMLElement>(
+      `[data-section-id="${CSS.escape(block.sectionId)}"]`,
+    );
+    if (!anchor) return;
+
+    const placementAnchor = block.afterKey.startsWith("image:")
+      ? anchor.closest<HTMLElement>(".gallery-grid") ?? anchor
+      : anchor;
+    const cursor = cursors.get(block.afterKey) ?? placementAnchor;
+    const element = createCustomBlockElement(block);
+    if (
+      (block.afterKey.startsWith("section:") || !target || anchor.classList.contains("lcln-builder-section")) &&
+      cursor === placementAnchor
+    ) {
+      anchor.appendChild(element);
+    } else {
+      cursor.insertAdjacentElement("afterend", element);
+    }
+    cursors.set(block.afterKey, element);
+  });
+}
+
+function createCustomBlockElement(block: CustomWeddingBlock): HTMLElement {
+  let element: HTMLElement;
+
+  if (block.type === "heading") {
+    element = document.createElement("h2");
+    element.className = "title-big lcln-builder-block lcln-builder-heading";
+    const span = document.createElement("span");
+    span.textContent = block.text;
+    element.appendChild(span);
+  } else if (block.type === "text") {
+    element = document.createElement("p");
+    element.className = "lcln-builder-block lcln-builder-text";
+    element.textContent = block.text;
+  } else if (block.type === "image") {
+    element = createBuilderImageGroup([block]);
+    element.classList.add("lcln-builder-block");
+  } else if (block.type === "slider") {
+    const slider = document.createElement("div");
+    slider.className = "lcln-builder-block lcln-builder-slider";
+    const track = document.createElement("div");
+    track.className = "gallery-grid lcln-builder-slider__track";
+    track.dataset.lightbox = "";
+    block.images.forEach((image, index) => track.appendChild(createBuilderImage(image, index)));
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "lcln-builder-slider__arrow";
+    previous.setAttribute("aria-label", "Cuộn ảnh sang trái");
+    previous.textContent = "‹";
+    previous.addEventListener("click", () => {
+      track.scrollBy({ left: -Math.max(240, track.clientWidth * 0.8), behavior: "smooth" });
+    });
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "lcln-builder-slider__arrow";
+    next.setAttribute("aria-label", "Cuộn ảnh sang phải");
+    next.textContent = "›";
+    next.addEventListener("click", () => {
+      track.scrollBy({ left: Math.max(240, track.clientWidth * 0.8), behavior: "smooth" });
+    });
+    slider.append(previous, track, next);
+    element = slider;
+  } else {
+    const section = document.createElement("div");
+    section.className = "lcln-builder-block lcln-builder-section";
+    const heading = document.createElement("h2");
+    heading.className = "title-big";
+    heading.textContent = block.title;
+    const text = document.createElement("p");
+    text.className = "lcln-builder-text";
+    text.textContent = block.text;
+    section.append(heading, text);
+    element = section;
+  }
+
+  element.dataset.customBuilderBlock = "true";
+  element.dataset.customBlockId = block.id;
+  element.dataset.builderAnchor = `block:${block.id}`;
+  element.dataset.builderSection = block.sectionId;
+  element.dataset.dragKey = `custom:${block.id}`;
+  return element;
+}
+
+function createBuilderImageGroup(images: Array<{ src: string; alt?: string }>): HTMLElement {
+  const group = document.createElement("div");
+  group.className = "gallery-grid lcln-builder-image";
+  group.dataset.lightbox = "";
+  images.forEach((image, index) => group.appendChild(createBuilderImage(image, index)));
+  return group;
+}
+
+function createBuilderImage(image: { src: string; alt?: string }, index: number): HTMLElement {
+  const item = document.createElement("div");
+  item.className = "gallery-grid__item";
+  const img = document.createElement("img");
+  img.className = "gallery-grid__image";
+  img.src = image.src;
+  img.alt = image.alt || `Ảnh ${index + 1}`;
+  img.loading = "lazy";
+  img.decoding = "async";
+  item.appendChild(img);
+  return item;
+}
+
 export function applyElementPositions(positions: ElementPositions = {}) {
   for (const [key, pos] of Object.entries(positions)) {
+    if (key.startsWith("img:")) continue;
     const el = document.querySelector<HTMLElement>(`[data-drag-key="${CSS.escape(key)}"]`);
     if (!el || !pos) continue;
     el.style.translate = `${pos.x}px ${pos.y}px`;

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 export function GiftBox() {
   return (
-<section className="section_eight">
+<section className="section_eight" data-section-id="gift">
   <div className="container_content-bg">
     <img decoding="async" loading="lazy" src="/asset/img_backgroud/dragon2.webp" alt="" className="bg_right float-swing" />
     <img decoding="async" loading="lazy" src="/asset/img_backgroud/phoenix2.webp" alt="" className="bg_left float-swing" />

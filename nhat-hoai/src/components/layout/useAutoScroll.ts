@@ -23,16 +23,14 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const pausedRef = useRef(false)
   const isHoldingRef = useRef(false)
   const directionRef = useRef<1 | -1>(1)
+  const manualDirectionRef = useRef<1 | -1 | null>(null)
   const speedRef = useRef(speed)
   const enabledRef = useRef(enabled)
 
   const topRef = useRef(0)
   const lastAppliedTopRef = useRef(0)
-  const lastScrollTopRef = useRef(0)
   const lastFrameTimeRef = useRef(0)
-  const isApplyingScrollRef = useRef(false)
   const maxTopRef = useRef(0)
-  const lastMeasureRef = useRef(0)
   const pendingReturnRef = useRef(false)
   const dwellUntilRef = useRef(0)
   const returnAnimRef = useRef<{ from: number; start: number; duration: number } | null>(null)
@@ -45,6 +43,8 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
 
   const [isAutoScrolling, setIsAutoScrolling] = useState(false)
   const [isPausedByUser, setIsPausedByUser] = useState(false)
+  const scrollAvailabilityRef = useRef({ canScrollUp: false, canScrollDown: true })
+  const [scrollAvailability, setScrollAvailability] = useState(scrollAvailabilityRef.current)
 
   useEffect(() => {
     speedRef.current = speed
@@ -61,6 +61,25 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
       document.documentElement
     )
   }, [])
+
+  const updateScrollAvailability = useCallback(() => {
+    const el = getScrollEl()
+    const next = {
+      canScrollUp: el.scrollTop > 1,
+      canScrollDown: maxTopRef.current - el.scrollTop > 1,
+    }
+    const previous = scrollAvailabilityRef.current
+    if (next.canScrollUp !== previous.canScrollUp || next.canScrollDown !== previous.canScrollDown) {
+      scrollAvailabilityRef.current = next
+      setScrollAvailability(next)
+    }
+  }, [getScrollEl])
+
+  const measureScrollBounds = useCallback(() => {
+    const el = getScrollEl()
+    maxTopRef.current = Math.max(0, el.scrollHeight - el.clientHeight)
+    updateScrollAvailability()
+  }, [getScrollEl, updateScrollAvailability])
 
   const isBlocked = useCallback(() => {
     if (!enabledRef.current) return true
@@ -80,6 +99,7 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
     if (runningRef.current) setIsPausedByUser(true)
     runningRef.current = false
     pausedRef.current = false
+    manualDirectionRef.current = null
     returnAnimRef.current = null
     pendingReturnRef.current = false
     dwellUntilRef.current = 0
@@ -100,8 +120,8 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
       const initialEl = getScrollEl()
       topRef.current = initialEl.scrollTop
       lastAppliedTopRef.current = initialEl.scrollTop
-      lastScrollTopRef.current = initialEl.scrollTop
       lastFrameTimeRef.current = performance.now()
+      measureScrollBounds()
       pausedRef.current = initialPaused
       runningRef.current = true
       setIsAutoScrolling(true)
@@ -115,24 +135,43 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
         if (!pausedRef.current && !isHoldingRef.current && !isBlocked() && !document.hidden) {
           const el = getScrollEl()
 
-          // Đo kích thước tối đa mỗi 400ms để tránh ép layout ở mọi frame (nguyên nhân giật lag).
-          if (now - lastMeasureRef.current > 400) {
-            lastMeasureRef.current = now
-            maxTopRef.current = Math.max(0, el.scrollHeight - el.clientHeight)
-          }
           const maxScrollTop = maxTopRef.current
           const anim = returnAnimRef.current
 
-          if (anim) {
+          if (manualDirectionRef.current !== null) {
+            const external = el.scrollTop
+            if (Math.abs(external - lastAppliedTopRef.current) > 4) {
+              topRef.current = external
+            }
+            const manualDirection = manualDirectionRef.current
+            const atBoundary =
+              manualDirection === 1
+                ? topRef.current >= maxScrollTop - 1
+                : topRef.current <= 0
+
+            if (atBoundary) {
+              manualDirectionRef.current = null
+              runningRef.current = false
+              setIsAutoScrolling(false)
+              setIsPausedByUser(true)
+              updateScrollAvailability()
+            } else {
+              const stepPx = manualDirection * (speedRef.current * 60) * dt
+              const nextTop = Math.max(0, Math.min(maxScrollTop, topRef.current + stepPx))
+              if (Math.abs(nextTop - topRef.current) > 0.01) {
+                topRef.current = nextTop
+                lastAppliedTopRef.current = nextTop
+                el.scrollTop = nextTop
+              }
+            }
+          } else if (anim) {
             // Về đầu trang bằng chuyển động mượt (ease-in-out).
             const t = Math.min(1, (now - anim.start) / anim.duration)
             const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
             const y = anim.from * (1 - eased)
             topRef.current = y
             lastAppliedTopRef.current = y
-            isApplyingScrollRef.current = true
             el.scrollTop = y
-            isApplyingScrollRef.current = false
             if (t >= 1) {
               returnAnimRef.current = null
               pendingReturnRef.current = false
@@ -168,29 +207,49 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
               if (Math.abs(nextTop - topRef.current) > 0.01) {
                 topRef.current = nextTop
                 lastAppliedTopRef.current = nextTop
-                isApplyingScrollRef.current = true
                 el.scrollTop = nextTop
-                isApplyingScrollRef.current = false
               }
             }
           }
         }
 
-        rafRef.current = window.requestAnimationFrame(tick)
+        if (runningRef.current) {
+          rafRef.current = window.requestAnimationFrame(tick)
+        }
       }
 
       rafRef.current = window.requestAnimationFrame(tick)
     },
-    [getScrollEl, isBlocked]
+    [getScrollEl, isBlocked, measureScrollBounds, updateScrollAvailability]
   )
 
   const start = useCallback(() => {
     directionRef.current = 1
+    manualDirectionRef.current = null
     clearResumeTimer()
     if (isBlocked()) return
     setIsPausedByUser(false)
     ensureLoopRunning(false)
   }, [clearResumeTimer, ensureLoopRunning, isBlocked])
+
+  const scrollInDirection = useCallback(
+    (direction: -1 | 1) => {
+      if (isBlocked()) return
+      const el = getScrollEl()
+      const maxTop = Math.max(0, el.scrollHeight - el.clientHeight)
+      if (direction === 1 ? el.scrollTop >= maxTop - 1 : el.scrollTop <= 1) {
+        updateScrollAvailability()
+        return
+      }
+      manualDirectionRef.current = direction
+      returnAnimRef.current = null
+      pendingReturnRef.current = false
+      dwellUntilRef.current = 0
+      setIsPausedByUser(false)
+      ensureLoopRunning(false)
+    },
+    [ensureLoopRunning, getScrollEl, isBlocked, updateScrollAvailability]
+  )
 
   const setBlocked = useCallback(
     (key: string, blocked: boolean) => {
@@ -207,8 +266,19 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   useEffect(() => {
     if (!enabled) return
 
+    const scrollContainerEl = containerRef.current?.current ?? null
+    const scrollTarget = scrollContainerEl ?? window
+    const observer = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(measureScrollBounds)
+    observer?.observe(document.documentElement)
+    if (document.body) observer?.observe(document.body)
+    const initialMeasureFrame = window.requestAnimationFrame(measureScrollBounds)
+    scrollTarget.addEventListener('scroll', updateScrollAvailability, { passive: true })
+    window.addEventListener('resize', measureScrollBounds, { passive: true })
+
     const pauseForInteraction = (event: Event) => {
-      if (event.target instanceof Element && event.target.closest('.lcln-scroll-resume')) return
+      if (event.target instanceof Element && event.target.closest('.lcln-scroll-controls')) return
       if (!runningRef.current) return
       stop()
     }
@@ -223,11 +293,15 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
     window.addEventListener('wheel', pauseForInteraction, { passive: true })
     window.addEventListener('keydown', pauseForKeyboard)
     return () => {
+      window.cancelAnimationFrame(initialMeasureFrame)
+      observer?.disconnect()
+      scrollTarget.removeEventListener('scroll', updateScrollAvailability)
+      window.removeEventListener('resize', measureScrollBounds)
       window.removeEventListener('pointerdown', pauseForInteraction)
       window.removeEventListener('wheel', pauseForInteraction)
       window.removeEventListener('keydown', pauseForKeyboard)
     }
-  }, [enabled, stop])
+  }, [enabled, measureScrollBounds, stop, updateScrollAvailability])
 
   useEffect(() => {
     return () => stop()
@@ -238,6 +312,9 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
     isPausedByUser,
     start,
     stop,
+    scrollInDirection,
+    canScrollUp: scrollAvailability.canScrollUp,
+    canScrollDown: scrollAvailability.canScrollDown,
     setBlocked,
     toggle: isAutoScrolling ? stop : start,
   }

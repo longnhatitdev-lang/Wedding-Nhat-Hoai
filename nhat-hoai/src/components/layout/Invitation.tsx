@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 export function Invitation() {
   return (
-<section className="section_two">
+<section className="section_two" data-section-id="invitation">
   <div className="container_content-bg">
     <img decoding="async" loading="lazy" src="/asset/img_backgroud/dragon2.webp" alt="" className="bg_right float-swing" />
     <img decoding="async" loading="lazy" src="/asset/img_backgroud/phoenix2.webp" alt="" className="bg_left float-swing" />
@@ -42,7 +42,7 @@ export function Invitation() {
     </div>
     <div className="content_dau-re">
       <div className="content_item">
-        <img decoding="async" loading="lazy" src="/asset/img/mau1.webp" alt="avt rễ" className="avt" />
+        <img decoding="async" loading="lazy" src="/asset/img/aaa.PNG" alt="avt rễ" className="avt" />
         <div className="item-text">Trưởng Nam</div>
         <h3>Lê Chu Long Nhật</h3>
       </div>
