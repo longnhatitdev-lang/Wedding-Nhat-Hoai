@@ -1,4 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
+import { AlbumLink } from "./AlbumLink";
+
 export function PhotoGallery() {
   return (
 <section className="section_seven" data-section-id="gallery">
@@ -8,10 +10,10 @@ export function PhotoGallery() {
       ❮
     </button>
     <div id="stage" className="stage">
-      <div className="slide left left-4" data-index={0}>
+      <div className="slide" data-index={0}>
         <img decoding="async" loading="lazy" src="/asset/img/aaa.PNG" alt="Slider 1" />
       </div>
-      <div className="slide left left-3" data-index={1}>
+      <div className="slide" data-index={1}>
         <img decoding="async" loading="lazy" src="/asset/img/nhathoai.jpg" alt="Slider 2" />
       </div>
       <div className="slide left left-2" data-index={2}>
@@ -29,10 +31,10 @@ export function PhotoGallery() {
       <div className="slide right right-2" data-index={6}>
         <img decoding="async" loading="lazy" src="/asset/img/nhathoai.jpg" alt="Slider 7" />
       </div>
-      <div className="slide right right-3" data-index={7}>
+      <div className="slide" data-index={7}>
         <img decoding="async" loading="lazy" src="/asset/img/aaa.PNG" alt="Slider 8" />
       </div>
-      <div className="slide right right-4" data-index={8}>
+      <div className="slide" data-index={8}>
         <img decoding="async" loading="lazy" src="/asset/img/aaa.PNG" alt="Slider 9" />
       </div>
     </div>
@@ -56,7 +58,7 @@ export function PhotoGallery() {
     <div className="lightbox-counter js-lightbox-counter">1 / 1</div>
   </div>
   <div className="lcln-album-link-wrap" style={{textAlign: 'center', margin: '28px auto 8px', padding: '0 16px'}}>
-    <a href="/album" className="lcln-album-link">XEM ALBUM ẢNH</a>
+    <AlbumLink />
   </div>
 </section>
 

@@ -63,13 +63,22 @@ export const viewport: Viewport = {
   themeColor: "#180208",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+  modal,
+}: {
+  children: React.ReactNode;
+  modal?: React.ReactNode;
+}) {
   return (
     <html
       lang="vi"
       className={`${geistSans.variable} ${geistMono.variable} ${beVietnamPro.variable} ${playfairDisplay.variable} ${dancingScript.variable} ${greatVibes.variable} ${charm.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        {modal ?? null}
+      </body>
     </html>
   );
 }

@@ -23,8 +23,10 @@
   position: fixed;
   z-index: 9500;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
+  max-width: calc(100vw - 16px);
   border: 1px solid #d9b779;
   border-radius: 10px;
   background: #32121b;
@@ -45,6 +47,11 @@
 
 .lcln-admin-builder-tools button:hover {
   background: #6c1d2e;
+}
+
+.lcln-admin-builder-tools button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .lcln-admin-builder-tools .lcln-admin-builder-section-handle {

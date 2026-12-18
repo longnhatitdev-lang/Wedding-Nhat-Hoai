@@ -20,11 +20,22 @@ import { useAutoScroll } from "./useAutoScroll";
 
 /** Mounts the wedding animations and DOM interactions after the invitation has rendered. */
 export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean }) {
-  const autoScroll = useAutoScroll({ speed: 1.8, enabled: !isPreview });
+  const autoScroll = useAutoScroll({ speed: 1.6, enabled: !isPreview });
   const autoScrollRef = useRef(autoScroll);
   useEffect(() => {
     autoScrollRef.current = autoScroll;
   }, [autoScroll]);
+
+  useEffect(() => {
+    document.body.classList.toggle(
+      "lcln-auto-scrolling",
+      autoScroll.isAutoScrolling && !autoScroll.isPausedByUser,
+    );
+  }, [autoScroll.isAutoScrolling, autoScroll.isPausedByUser]);
+
+  useEffect(() => () => {
+    document.body.classList.remove("lcln-auto-scrolling");
+  }, []);
 
   useEffect(() => {
     function onWeddingReady(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn, { once: true }); else queueMicrotask(fn); }
@@ -845,7 +856,9 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       let idleTimer = 0;
       let endTimer = 0;
       let started = false;
+      let initialAutoScroll = false;
       const SPEED = 0.42;
+      const INITIAL_SCROLL_DURATION = 3000;
     
       function stop() {
         if (raf) cancelAnimationFrame(raf);
@@ -861,6 +874,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       }
       function scheduleResume(delay = 1800) {
         interacting = true;
+        initialAutoScroll = false;
         stop();
         if (idleTimer) clearTimeout(idleTimer);
         idleTimer = setTimeout(() => {
@@ -870,24 +884,44 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       }
       function run() {
         if (!started || hidden || interacting || raf || !window.isPageActive) return;
-        const step = () => {
+        const animateToEnd = initialAutoScroll;
+        const startingScrollTop = list.scrollTop;
+        let animationStartedAt = 0;
+        const hideAfterEnd = () => {
+          if (endTimer) return;
+          endTimer = setTimeout(() => {
+            endTimer = 0;
+            if (!interacting && !hidden) setHidden(true);
+          }, 3000);
+        };
+        const step = (timestamp) => {
           raf = 0;
           if (!started || hidden || interacting || !window.isPageActive) return;
           const max = Math.max(0, list.scrollHeight - list.clientHeight);
           if (max <= 1) {
             if (list.children.length && !endTimer) {
-              endTimer = setTimeout(() => { endTimer = 0; if (!interacting && !hidden) setHidden(true); }, 3000);
+              initialAutoScroll = false;
+              hideAfterEnd();
             }
             return;
           }
-          if (list.scrollTop < max - 1) {
+          if (animateToEnd) {
+            if (!animationStartedAt) animationStartedAt = timestamp;
+            const progress = Math.min(1, (timestamp - animationStartedAt) / INITIAL_SCROLL_DURATION);
+            const easedProgress = 1 - Math.pow(1 - progress, 3);
+            list.scrollTop = startingScrollTop + (max - startingScrollTop) * easedProgress;
+            if (progress >= 1) {
+              initialAutoScroll = false;
+              hideAfterEnd();
+            } else if (endTimer) {
+              clearTimeout(endTimer);
+              endTimer = 0;
+            }
+          } else if (list.scrollTop < max - 1) {
             list.scrollTop = Math.min(max, list.scrollTop + SPEED);
             if (endTimer) { clearTimeout(endTimer); endTimer = 0; }
-          } else if (!endTimer) {
-            endTimer = setTimeout(() => {
-              endTimer = 0;
-              if (!interacting && !hidden) setHidden(true);
-            }, 3000);
+          } else {
+            hideAfterEnd();
           }
           raf = requestAnimationFrame(step);
         };
@@ -906,6 +940,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         start() {
           if (isPreview) return;
           started = true;
+          initialAutoScroll = true;
           setHidden(false);
           list.scrollTop = 0;
           interacting = false;
@@ -919,6 +954,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         focusMine(el, hideAfter = 3000) {
           if (!el) return;
           started = true;
+          initialAutoScroll = false;
           setHidden(false);
           interacting = true;
           stop();
@@ -949,6 +985,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         setHidden(!hidden);
         if (!hidden) {
           started = true;
+          initialAutoScroll = false;
           list.scrollTop = 0;
           scheduleResume(700);
         }
@@ -1317,9 +1354,9 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
     
           if (offset === 0) {
             slide.classList.add("active");
-          } else if (offset < 0 && Math.abs(offset) <= 4) {
+          } else if (offset < 0 && Math.abs(offset) <= 2) {
             slide.classList.add("left", `left-${Math.abs(offset)}`);
-          } else if (offset > 0 && offset <= 4) {
+          } else if (offset > 0 && offset <= 2) {
             slide.classList.add("right", `right-${offset}`);
           }
         });
@@ -1651,7 +1688,6 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       function apply(side) {
         current = side;
         const c = readCfg()[side] || {};
-        if (c.date) renderWeddingDate(c.date, c.time || "00:00");
         renderWeddingCalendarImage(c.calendarImage);
         const lp = $(".date-top>p:last-child");
         if (lp && c.lunar != null) lp.textContent = c.lunar;
@@ -1678,6 +1714,17 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         applyAudioSettings(c.audio);
         applyWidgetSettings(c.widget);
         applyGiftSettings(c.gifts);
+        if (c.date) {
+          renderWeddingDate(c.date, c.time || "00:00");
+          const weekdayText = $(".thu-gio > span:first-child");
+          const timeText = $(".thu-gio > span:last-child");
+          if (typeof c.texts?.weekdayText === "string" && weekdayText) {
+            weekdayText.textContent = c.texts.weekdayText;
+          }
+          if (typeof c.texts?.timeText === "string" && timeText) {
+            timeText.textContent = c.texts.timeText;
+          }
+        }
         document.documentElement.dataset.side = side;
       }
       window.lclnApplySide = apply; // trang admin dùng để xem trước từng nhà
@@ -1785,9 +1832,13 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
     // ==========================================
     window.lclnAutoScroll = {
       start() {
-        if (!isPreview) autoScrollRef.current.start();
+        if (!isPreview) {
+          document.body.classList.add("lcln-auto-scrolling");
+          autoScrollRef.current.start();
+        }
       },
       stop() {
+        document.body.classList.remove("lcln-auto-scrolling");
         autoScrollRef.current.stop();
       },
     };

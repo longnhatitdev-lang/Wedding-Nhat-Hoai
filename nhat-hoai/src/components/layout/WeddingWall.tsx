@@ -79,6 +79,9 @@ export function WeddingWall() {
     Sự hiện diện của bạn là niềm vinh hạnh cho gia đình chúng tôi.
     <br />Xin xác nhận để chúng tôi chuẩn bị chu đáo nhất
   </p>
+  <div className="content_video" id="lcln-venue-video" data-drag-key="card:video" data-empty="true">
+    <div className="content_video__empty">🎬 Chưa có video — Nhấn để thêm link video</div>
+  </div>
   <div className="wedding-wall">
     <div id="js-wall-list" className="wall-list" />
   </div>

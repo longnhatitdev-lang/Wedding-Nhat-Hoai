@@ -398,7 +398,7 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
         anchorKey,
         sectionId: sectionId as WeddingSectionSource,
         top: Math.max(8, Math.min(window.innerHeight - 40, rect.top - 36)),
-        left: Math.max(8, Math.min(window.innerWidth - 120, rect.right + 4)),
+        left: Math.max(8, Math.min(window.innerWidth - 220, rect.right + 4)),
       });
     };
 
@@ -787,6 +787,19 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     applyElementPositions(settings.elementPositions ?? {});
   }, [settings.sectionOrder, settings.customBlocks, settings.elementPositions]);
 
+  useEffect(() => {
+    const element = builderTargetElementRef.current;
+    if (!builderTarget || !element?.isConnected) return;
+    const rect = element.getBoundingClientRect();
+    const top = Math.max(8, Math.min(window.innerHeight - 40, rect.top - 36));
+    const left = Math.max(8, Math.min(window.innerWidth - 220, rect.right + 4));
+    setBuilderTarget((current) => (
+      current && (current.top !== top || current.left !== left)
+        ? { ...current, top, left }
+        : current
+    ));
+  }, [settings.sectionOrder, builderTarget]);
+
   const updateTextStyle = (key: string, patch: Partial<TextStyleConfig>) => {
     updateSettingsWithHistory((prev) => {
       const current = prev.textStyles?.[key] ?? {};
@@ -867,6 +880,8 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
   const activeSlides = settings.sliderImages && settings.sliderImages.length > 0 ? settings.sliderImages : DEFAULT_SLIDES;
   const activeStory = settings.story && settings.story.length > 0 ? settings.story : defaultStory;
   const allPickableImages = Array.from(new Set([...albumList.map((a) => a.url), ...siteImages])).filter(Boolean);
+  const activeSectionOrder = settings.sectionOrder ?? DEFAULT_PAGE_SECTION_ORDER;
+  const activeSectionIndex = builderTarget ? activeSectionOrder.indexOf(builderTarget.sectionId) : -1;
 
   function reorderList<T>(list: T[], from: number, to: number): T[] {
     if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
@@ -875,6 +890,20 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
     next.splice(to, 0, moved);
     return next;
   }
+
+  const moveSection = (sectionId: WeddingSectionSource, direction: -1 | 1) => {
+    const order = settingsRef.current.sectionOrder ?? DEFAULT_PAGE_SECTION_ORDER;
+    const from = order.indexOf(sectionId);
+    if (from < 0 || from + direction < 0 || from + direction >= order.length) return;
+    pushHistory();
+    setSettings((prev) => {
+      const currentOrder = prev.sectionOrder ?? DEFAULT_PAGE_SECTION_ORDER;
+      const currentIndex = currentOrder.indexOf(sectionId);
+      const nextOrder = reorderList(currentOrder, currentIndex, currentIndex + direction);
+      return nextOrder === currentOrder ? prev : { ...prev, sectionOrder: nextOrder };
+    });
+    showToast(`Đã chuyển section ${direction < 0 ? "lên" : "xuống"}. Nhấn Lưu để áp dụng.`);
+  };
 
   const startBuilder = () => {
     if (!builderTarget) {
@@ -1016,23 +1045,43 @@ export function PreviewControls({ side, initial }: { side: Side; initial: SideSe
         <div className="lcln-admin-builder-tools" style={{ top: builderTarget.top, left: builderTarget.left }}>
           <button type="button" aria-label="Thêm thành phần" title="Thêm thành phần" onClick={startBuilder}>+</button>
           {DEFAULT_PAGE_SECTION_ORDER.includes(builderTarget.sectionId) && (
-            <button
-              type="button"
-              className="lcln-admin-builder-section-handle"
-              aria-label="Kéo để đổi thứ tự section"
-              title="Kéo để đổi thứ tự section"
-              draggable
-              onDragStart={(event) => {
-                draggedSectionIdRef.current = builderTarget.sectionId;
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData("text/plain", builderTarget.sectionId);
-              }}
-              onDragEnd={() => {
-                draggedSectionIdRef.current = null;
-              }}
-            >
-              ⠿
-            </button>
+            <>
+              <button
+                type="button"
+                aria-label="Di chuyển section lên"
+                title="Di chuyển section lên"
+                disabled={activeSectionIndex <= 0}
+                onClick={() => moveSection(builderTarget.sectionId, -1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label="Di chuyển section xuống"
+                title="Di chuyển section xuống"
+                disabled={activeSectionIndex < 0 || activeSectionIndex >= activeSectionOrder.length - 1}
+                onClick={() => moveSection(builderTarget.sectionId, 1)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className="lcln-admin-builder-section-handle"
+                aria-label="Kéo để đổi thứ tự section"
+                title="Kéo để đổi thứ tự section"
+                draggable
+                onDragStart={(event) => {
+                  draggedSectionIdRef.current = builderTarget.sectionId;
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", builderTarget.sectionId);
+                }}
+                onDragEnd={() => {
+                  draggedSectionIdRef.current = null;
+                }}
+              >
+                ⠿
+              </button>
+            </>
           )}
           {builderTarget.anchorKey.startsWith("block:") && (
             <>

@@ -8,6 +8,8 @@ type UseAutoScrollOptions = {
   scrollContainer?: React.RefObject<HTMLElement | null>
 }
 
+const RETURN_SPEED_MULTIPLIER = 2
+
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
   const tag = target.tagName
@@ -84,6 +86,7 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
   const isBlocked = useCallback(() => {
     if (!enabledRef.current) return true
     if (blockedKeysRef.current.size > 0) return true
+    if (typeof document !== 'undefined' && document.body.classList.contains('lcln-album-modal-open')) return true
     if (typeof document !== 'undefined' && document.body.classList.contains('lcln-in-intro-active')) return true
     return false
   }, [])
@@ -194,10 +197,11 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
                 dwellUntilRef.current = now + 1500
               } else {
                 pendingReturnRef.current = false
+                const returnSpeed = Math.max(1, speedRef.current * 60 * RETURN_SPEED_MULTIPLIER)
                 returnAnimRef.current = {
                   from: topRef.current,
                   start: now,
-                  duration: Math.min(5000, Math.max(1800, topRef.current * 0.6)),
+                  duration: Math.max(1800, (topRef.current / returnSpeed) * 1000),
                 }
               }
             } else {
@@ -279,6 +283,7 @@ export function useAutoScroll(options: UseAutoScrollOptions = {}) {
 
     const pauseForInteraction = (event: Event) => {
       if (event.target instanceof Element && event.target.closest('.lcln-scroll-controls')) return
+      if (document.body.classList.contains('lcln-album-modal-open')) return
       if (!runningRef.current) return
       stop()
     }
