@@ -1076,10 +1076,13 @@ footer {
 /* 3. Style cho Nút gửi (TRẠNG THÁI MẶC ĐỊNH - ẨN) */
 .wedding-btn--send {
   width: 0;
+  flex: 0 0 0;
+  min-width: 0;
   height: 30px;
   padding: 0;
   margin-left: 0;
   border: none;
+  border-radius: 50%;
   background: linear-gradient(135deg, #ff758c 0%, #ff7eb3 100%);
   color: #fff;
   font-size: 16px;
@@ -1092,12 +1095,17 @@ footer {
   opacity: 0;
   pointer-events: none; /* Click xuyên qua nút khi đang ẩn */
   transform: scale(0.5) rotate(-20deg);
-  transition: all 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: width 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+    flex-basis 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+    margin-left 0.35s ease, opacity 0.2s ease, transform 0.2s ease;
 }
 
 .wedding-btn--send:hover {
-  transform: scale(1.08) rotate(0deg) !important;
+  transform: scale(1.04);
   box-shadow: 0 4px 12px rgba(255, 117, 140, 0.4);
+}
+.wedding-btn--send:active {
+  transform: scale(0.96);
 }
 
 /* 4. TRẠNG THÁI ACTIVE: Khi Click/Focus HOẶC đã có nội dung */
@@ -1113,11 +1121,12 @@ footer {
 .wedding-comment-bar:focus-within .wedding-btn--send,
 .wedding-comment-bar:has(.wedding-input--comment:not(:placeholder-shown))
   .wedding-btn--send {
-  width: 20%;
+  width: 30px;
+  flex-basis: 30px;
   margin-left: 8px;
   opacity: 1;
   pointer-events: auto;
-  transform: scale(1) rotate(0deg) translateX(20px);
+  transform: scale(1) rotate(0deg);
 }
 .wedding-modal {
   position: fixed;

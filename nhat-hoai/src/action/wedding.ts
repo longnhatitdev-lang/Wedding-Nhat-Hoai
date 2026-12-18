@@ -23,7 +23,7 @@ export async function addWish(input: WishInput) {
     const prior = await tx.select({ status: weddingWishes.status, message: weddingWishes.message }).from(weddingWishes).where(sql`lower(${weddingWishes.name}) = lower(${name})`);
     if (input.status === "live") {
       if (prior.some((row) => row.status === "live")) {
-        throw new Error("Tên này đã gửi lời chúc rồi. Vui lòng nhập tên người chúc mới.");
+        throw new Error("Bạn đã gửi lời chúc");
       }
     } else {
       if (prior.length >= 3) throw new Error("Tên này đã gửi đủ 3 lần.");

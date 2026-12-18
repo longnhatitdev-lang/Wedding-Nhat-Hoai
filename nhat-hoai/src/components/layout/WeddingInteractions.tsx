@@ -520,8 +520,9 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
           : await count(name);
         if (currentCount >= limit) {
           if (status === "live") {
-            toast(`${name} đã gửi lời chúc rồi ạ. Vui lòng nhập tên người chúc mới.`);
+            toast("Bạn đã gửi lời chúc");
             resetWishProfile();
+            DOM.modalProfile.classList.add("is-hidden");
           } else {
             toast(`${name} đã gửi đủ ${WEDDING_LIMIT} lần rồi ạ!`);
           }
@@ -537,7 +538,7 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
       function checkLock() {
         const p = getP();
         if (!p) {
-          DOM.commentInput.placeholder = "Bấm vào đây để nhập tên trước nhé!";
+          DOM.commentInput.placeholder = "Nhập tên và lời chúc...";
           DOM.commentInput.readOnly = true;
           DOM.commentInput.style.opacity = "0.6";
           return false;
@@ -661,7 +662,10 @@ export function WeddingInteractions({ isPreview = false }: { isPreview?: boolean
         try {
           row = await lclnWallRequest("POST", { name: p.name, side: p.side, status: "live", guests: 0, message: txt });
         } catch (error) {
-          if (error.message.includes("đã gửi lời chúc rồi")) resetWishProfile();
+          if (error.message.includes("Bạn đã gửi lời chúc")) {
+            resetWishProfile();
+            DOM.modalProfile.classList.add("is-hidden");
+          }
           toast(error.message);
           return false;
         }
